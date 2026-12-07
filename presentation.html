@@ -1,0 +1,2277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messenger · 0% → 100% · Data Structures</title>
+<style>
+:root{
+  --bg:#070b12; --bg2:#0b121d; --panel:#111a29; --panel2:#162234;
+  --line:#22314a; --text:#e8eefb; --muted:#97a8c3; --dim:#61728d;
+  --accent:#5eead4; --indigo:#818cf8; --amber:#fbbf24; --pink:#f472b6; --green:#4ade80;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;color:var(--text);font-family:var(--sans);overflow:hidden;
+  background:
+    radial-gradient(1100px 700px at 12% -8%,rgba(94,234,212,.075),transparent 60%),
+    radial-gradient(900px 650px at 92% 2%,rgba(129,140,248,.09),transparent 58%),
+    var(--bg);
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:rgba(94,234,212,.25)}
+
+/* ── progress + top bar ─────────────────────────────── */
+.progress-track{position:fixed;top:0;left:0;right:0;height:3px;background:#101a2a;z-index:70}
+.progress-fill{height:100%;width:0;background:linear-gradient(90deg,#5eead4,#818cf8 55%,#f472b6);transition:width .35s ease;box-shadow:0 0 14px rgba(94,234,212,.45)}
+.topbar{position:fixed;top:3px;left:0;right:0;height:58px;z-index:60;display:flex;align-items:center;gap:16px;padding:0 18px;background:rgba(7,11,18,.8);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;font-size:.95rem;letter-spacing:.01em;color:var(--text);text-decoration:none;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.brand .logo{width:23px;height:23px;border-radius:7px;background:linear-gradient(135deg,var(--accent),var(--indigo));display:grid;place-items:center;font-size:.62rem;color:#061018;font-weight:900;letter-spacing:-.04em}
+.brand em{font-style:normal;color:var(--dim);font-weight:600;font-size:.8rem}
+.stages{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin-left:6px}
+.stages::-webkit-scrollbar{display:none}
+.stage-pill{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.02);color:var(--muted);font:700 .68rem/1 var(--mono);padding:7px 9px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:.16s}
+.stage-pill:hover{border-color:#3b5175;color:var(--text);transform:translateY(-1px)}
+.stage-pill.active{background:rgba(94,234,212,.11);border-color:rgba(94,234,212,.45);color:var(--accent)}
+.stage-pill .long{font-family:var(--sans);font-weight:600;margin-left:5px;font-size:.7rem}
+.menu-btn{appearance:none;margin-left:auto;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);font:600 .74rem var(--sans);padding:8px 13px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:.16s}
+.menu-btn:hover{border-color:#3b5175;background:rgba(255,255,255,.06)}
+@media(max-width:820px){.stage-pill .long{display:none}.brand em{display:none}}
+
+/* ── slides ─────────────────────────────────────────── */
+#deck{height:100%}
+.slide{position:absolute;inset:0;display:none;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth}
+.slide.active{display:block;animation:slideIn .38s cubic-bezier(.2,.72,.2,1)}
+@keyframes slideIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.slide-inner{max-width:1240px;margin:0 auto;padding:96px clamp(20px,5vw,68px) 118px;min-height:100%}
+
+/* stage accents */
+.s0{--stage:#e2e8f0}.s1{--stage:#94a3b8}.s2{--stage:#5eead4}.s3{--stage:#7dd3fc}
+.s4{--stage:#f472b6}.s5{--stage:#fbbf24}.s6{--stage:#a78bfa}.s7{--stage:#4ade80}.s8{--stage:#fb7185}
+
+.kicker{display:flex;align-items:center;gap:9px;font:700 .72rem/1 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--stage,var(--accent))}
+.kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--stage,var(--accent));box-shadow:0 0 12px var(--stage,var(--accent))}
+h1{font-size:clamp(2.5rem,6vw,5.4rem);line-height:.98;letter-spacing:-.045em;margin:20px 0 18px;font-weight:800}
+h2{font-size:clamp(1.75rem,3.4vw,2.9rem);line-height:1.06;letter-spacing:-.035em;margin:10px 0 12px;font-weight:800}
+h3{font-size:1rem;margin:0 0 6px;letter-spacing:-.01em}
+.grad{background:linear-gradient(100deg,#5eead4 8%,#818cf8 52%,#f472b6 96%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);font-size:clamp(.98rem,1.25vw,1.14rem);line-height:1.6;max-width:84ch;margin:0 0 8px}
+.small{font-size:.86rem;color:var(--muted);line-height:1.55}
+.mono{font-family:var(--mono)}
+:not(pre)>code{display:inline;font-family:var(--mono);font-size:.85em;background:rgba(129,140,248,.13);border:1px solid rgba(129,140,248,.2);padding:.1em .36em;border-radius:5px;color:#c7d2fe;white-space:normal;overflow-wrap:anywhere}
+.dim{color:var(--dim)}
+a{color:var(--accent)}
+
+/* ── title ──────────────────────────────────────────── */
+.title-inner{display:flex;flex-direction:column;justify-content:center;min-height:100vh;padding-top:80px}
+.hero-actions{display:flex;gap:11px;margin-top:28px;flex-wrap:wrap}
+.btn{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);font:700 .82rem var(--sans);padding:11px 18px;border-radius:10px;cursor:pointer;transition:.18s}
+.btn:hover{border-color:#3b5175;background:rgba(255,255,255,.06);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,rgba(94,234,212,.18),rgba(129,140,248,.18));border-color:rgba(94,234,212,.4);color:#ccfbf1}
+.hero-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:30px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:rgba(255,255,255,.025);border-radius:999px;padding:7px 11px;font-size:.76rem;color:var(--muted)}
+.chip b{color:var(--text)}
+
+/* ── cards / grids ──────────────────────────────────── */
+.grid{display:grid;gap:14px;margin-top:20px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:980px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--panel),rgba(11,18,29,.75));border:1px solid var(--line);border-radius:14px;padding:17px 18px}
+.card p{margin:0;color:var(--muted);font-size:.9rem;line-height:1.55}
+.card .tag{margin-bottom:9px}
+.card.accent{border-color:rgba(94,234,212,.2);background:linear-gradient(180deg,rgba(94,234,212,.06),rgba(11,18,29,.75))}
+.tag{display:inline-block;font:700 .65rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);background:rgba(255,255,255,.025);padding:5px 7px;border-radius:6px}
+.callout{margin-top:20px;padding:15px 18px;border:1px solid var(--line);border-left:3px solid var(--stage,var(--accent));border-radius:0 12px 12px 0;background:linear-gradient(90deg,rgba(255,255,255,.035),transparent);color:var(--muted);font-size:.92rem;line-height:1.55}
+.callout b{color:var(--stage,var(--accent))}
+.meter{height:9px;border-radius:999px;background:#121d2d;overflow:hidden;border:1px solid var(--line);margin:20px 0 4px}
+.meter span{display:block;height:100%;background:linear-gradient(90deg,var(--stage),var(--indigo));border-radius:999px}
+.meter-label{display:flex;justify-content:space-between;font:600 .68rem/1 var(--mono);color:var(--dim);letter-spacing:.06em;text-transform:uppercase;margin-top:7px}
+ul.clean{margin:9px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+ul.clean li{position:relative;padding-left:17px;color:var(--muted);font-size:.9rem;line-height:1.5}
+ul.clean li::before{content:"";position:absolute;left:0;top:.55em;width:6px;height:6px;border-radius:2px;background:var(--stage,var(--accent));opacity:.85}
+ul.clean li b{color:var(--text)}
+
+/* ── diagrams ───────────────────────────────────────── */
+.diagram{font-family:var(--mono);font-size:clamp(.62rem,.9vw,.78rem);line-height:1.55;color:#9fb3d1;background:#070c14;border:1px solid var(--line);border-radius:14px;padding:18px 20px;overflow:auto;white-space:pre;margin:20px 0 0}
+.diagram b{color:var(--stage,var(--accent));font-weight:700}
+.diagram .hot{color:#fcd34d}
+.diagram .cool{color:#7dd3fc}
+.diagram .pink{color:#f9a8d4}
+
+/* ── roadmap ────────────────────────────────────────── */
+.roadmap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px}
+@media(max-width:980px){.roadmap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.roadmap{grid-template-columns:1fr}}
+.road{appearance:none;text-align:left;background:linear-gradient(180deg,var(--panel),rgba(11,18,29,.7));border:1px solid var(--line);border-radius:13px;padding:14px;cursor:pointer;color:var(--text);transition:.18s;position:relative;overflow:hidden}
+.road::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--stage,var(--accent));opacity:.75}
+.road:hover{transform:translateY(-2px);border-color:var(--stage,var(--accent))}
+.road .n{font:700 .66rem/1 var(--mono);color:var(--stage,var(--accent));letter-spacing:.1em}
+.road .t{font-weight:800;margin:7px 0 4px;font-size:.94rem}
+.road .d{font-size:.77rem;color:var(--muted);line-height:1.42}
+.road .pct{position:absolute;right:10px;top:10px;font:700 .6rem var(--mono);color:var(--dim)}
+.road[data-stage="1"]{--stage:#94a3b8}.road[data-stage="2"]{--stage:#5eead4}
+.road[data-stage="3"]{--stage:#7dd3fc}.road[data-stage="4"]{--stage:#f472b6}
+.road[data-stage="5"]{--stage:#fbbf24}.road[data-stage="6"]{--stage:#a78bfa}
+.road[data-stage="7"]{--stage:#4ade80}.road[data-stage="8"]{--stage:#fb7185}
+
+/* ── code + notes ───────────────────────────────────── */
+.split{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,.86fr);gap:15px;margin-top:20px;align-items:stretch}
+@media(max-width:1020px){.split{grid-template-columns:1fr}}
+.panel{display:flex;flex-direction:column;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.panel-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 13px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.022);font:600 .7rem/1.2 var(--mono);color:var(--muted)}
+.panel-top .file{color:#c7d2fe}
+.panel-top .tag{font-size:.6rem}
+pre{margin:0;padding:12px 0;overflow:auto;background:#070c14;font-family:var(--mono);font-size:clamp(.66rem,.82vw,.78rem);line-height:1.62;tab-size:4}
+.code-panel pre{flex:1;max-height:56vh}
+pre code{display:block;min-width:max-content}
+.code-line{display:flex;gap:10px;padding:0 14px 0 0;border-left:2px solid transparent}
+.code-line:hover{background:rgba(129,140,248,.055);border-left-color:rgba(129,140,248,.45)}
+.code-num{flex:0 0 36px;width:36px;text-align:right;color:#3e516f;user-select:none;font-size:.9em;padding-top:.08em}
+.code-text{white-space:pre;color:#c9d6ea}
+.c{color:#5f7796;font-style:italic}.s{color:#a5e3b7}.k{color:#c792ea;font-weight:600}
+.n{color:#f0b37e}.p{color:#7dd3fc}
+.notes{padding:11px 13px 14px;max-height:56vh;overflow:auto;display:flex;flex-direction:column;gap:9px}
+.note{display:grid;grid-template-columns:54px 1fr;gap:9px;align-items:start}
+.note .ln{font:700 .64rem/1.3 var(--mono);color:var(--stage,var(--accent));border:1px solid var(--line);border-radius:5px;padding:3px 0;text-align:center;background:rgba(255,255,255,.025);white-space:nowrap}
+.note p{margin:0;font-size:.82rem;color:var(--muted);line-height:1.46}
+.note p b{color:var(--text);font-weight:700}
+.note p code{white-space:normal}
+.note.sep{border-top:1px solid var(--line);padding-top:9px;margin-top:2px}
+@media(max-width:1020px){.code-panel pre,.notes{max-height:44vh}}
+
+/* ── misc ───────────────────────────────────────────── */
+.o{display:inline-block;font:700 .66rem/1 var(--mono);padding:4px 7px;border-radius:5px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.3);color:#86efac;white-space:nowrap}
+.o.warn{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3);color:#fcd34d}
+.o.bad{background:rgba(244,114,182,.12);border-color:rgba(244,114,182,.3);color:#f9a8d4}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:13px;margin-top:20px}
+table{width:100%;border-collapse:collapse;font-size:.87rem}
+th,td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:700 .66rem/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);background:rgba(255,255,255,.022)}
+tr:last-child td{border-bottom:0}
+td strong{color:var(--text)}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.flow .box{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:9px 12px;font:600 .76rem var(--mono);color:var(--text)}
+.flow .arr{color:var(--stage,var(--accent));font-weight:800}
+.stage-badge{display:inline-flex;align-items:center;gap:7px;font:700 .66rem var(--mono);color:var(--stage,var(--accent));border:1px solid var(--line);background:rgba(255,255,255,.025);padding:5px 8px;border-radius:6px;letter-spacing:.06em}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+@media(max-width:820px){.two-col{grid-template-columns:1fr}}
+
+/* ── navigation ─────────────────────────────────────── */
+.navbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:linear-gradient(0deg,rgba(7,11,18,.97),rgba(7,11,18,.6),transparent);border-top:1px solid rgba(34,49,74,.45)}
+.nav-btn{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);font:700 .78rem var(--sans);padding:9px 15px;border-radius:9px;cursor:pointer;transition:.16s}
+.nav-btn:hover{border-color:#3b5175;background:rgba(255,255,255,.06)}
+.nav-btn.primary{background:linear-gradient(135deg,rgba(94,234,212,.15),rgba(129,140,248,.15));border-color:rgba(94,234,212,.35);color:#ccfbf1}
+.nav-meta{display:flex;flex-direction:column;align-items:center;gap:3px;font:700 .7rem var(--mono);color:var(--muted)}
+.nav-meta .hint{font:500 .62rem var(--sans);color:var(--dim)}
+@media(max-width:640px){.nav-meta .hint{display:none}.nav-btn{padding:8px 12px}}
+
+/* ── table of contents ──────────────────────────────── */
+.toc{position:fixed;inset:0;z-index:90;background:rgba(4,8,14,.95);backdrop-filter:blur(12px);display:none;overflow-y:auto}
+.toc.open{display:block}
+.toc-inner{max-width:1080px;margin:0 auto;padding:78px 22px 40px}
+.toc-head{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}
+.toc-head h2{font-size:1.5rem;margin:0}
+.toc-close{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);font:700 .76rem var(--sans);padding:9px 13px;border-radius:9px;cursor:pointer}
+.toc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:7px}
+.toc-item{appearance:none;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;padding:9px 11px;cursor:pointer;display:flex;gap:9px;align-items:flex-start;transition:.15s}
+.toc-item:hover{border-color:#3b5175;background:var(--panel2)}
+.toc-item .s{font:700 .62rem var(--mono);color:var(--accent);padding-top:2px;min-width:22px}
+.toc-item .tt{font-size:.79rem;line-height:1.32}
+
+/* ── print ──────────────────────────────────────────── */
+@media print{
+  body{overflow:visible;background:#fff;color:#111}
+  .topbar,.navbar,.progress-track,.toc{display:none!important}
+  .slide{display:block!important;position:static;page-break-after:always;overflow:visible}
+  .slide-inner{min-height:auto;padding:18px}
+  pre,.notes,.code-panel pre{max-height:none}
+}
+</style>
+</head>
+<body>
+<div class="progress-track"><div id="bar" class="progress-fill"></div></div>
+
+<header class="topbar">
+  <a class="brand" href="#1" onclick="show(0);return false;"><span class="logo">M</span>messenger <em>0 → 100</em></a>
+  <nav class="stages" aria-label="Stages">
+    <button class="stage-pill" data-stage="1" title="Stage 1 · Skeleton">1<span class="long">Skeleton</span></button>
+    <button class="stage-pill" data-stage="2" title="Stage 2 · Hash map">2<span class="long">Hash map</span></button>
+    <button class="stage-pill" data-stage="3" title="Stage 3 · Trie">3<span class="long">Trie</span></button>
+    <button class="stage-pill" data-stage="4" title="Stage 4 · Doubly linked list">4<span class="long">DLL</span></button>
+    <button class="stage-pill" data-stage="5" title="Stage 5 · Inbox">5<span class="long">Inbox</span></button>
+    <button class="stage-pill" data-stage="6" title="Stage 6 · Max-heap">6<span class="long">Heap</span></button>
+    <button class="stage-pill" data-stage="7" title="Stage 7 · Engine">7<span class="long">Engine</span></button>
+    <button class="stage-pill" data-stage="8" title="Stage 8 · Persistence">8<span class="long">Files</span></button>
+  </nav>
+  <button class="menu-btn" id="menuBtn">☰ Slides</button>
+</header>
+
+<main id="deck">
+
+<!-- ══════════════════ TITLE ══════════════════ -->
+<section class="slide active s0 title-slide" data-stage="0" data-title="Title · Messenger 0 → 100">
+  <div class="slide-inner title-inner">
+    <div class="kicker"><span class="dot"></span>C++ · Data structures · 8 runnable snapshots</div>
+    <h1>Build a messenger,<br><span class="grad">one structure at a time.</span></h1>
+    <p class="lead">Eight folders, eight versions, one idea added at each step. Everything starts with an empty command loop and ends with a persistent chat app. This deck explains what was added, why it exists, and what the important lines actually do.</p>
+    <div class="hero-actions">
+      <button class="btn primary" onclick="show(1)">Start the tour →</button>
+      <button class="btn" onclick="toggleToc()">Jump to a stage</button>
+    </div>
+    <div class="hero-chips">
+      <span class="chip"><b>0%</b> skeleton</span>
+      <span class="chip"><b>15%</b> hash map</span>
+      <span class="chip"><b>30%</b> trie</span>
+      <span class="chip"><b>45%</b> doubly linked list</span>
+      <span class="chip"><b>60%</b> inbox</span>
+      <span class="chip"><b>75%</b> max-heap</span>
+      <span class="chip"><b>90%</b> engine</span>
+      <span class="chip"><b>100%</b> files</span>
+    </div>
+    <div class="callout"><b>You already know one of these.</b> Stage 4 is the doubly linked list. The hash map, trie, inbox list, and heap are explained from zero — no prior data-structures knowledge assumed.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ HOW TO READ ══════════════════ -->
+<section class="slide s0" data-stage="0" data-title="How to read this deck">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Orientation</div>
+    <h2>How to read this deck</h2>
+    <p class="lead">Every stage follows the same rhythm: the problem → the idea → the code, line by line → how the command uses it.</p>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Navigation</span><h3>Move around</h3><p><b>← →</b> or <b>Space</b> to change slides. Use the numbered pills at the top to jump to a stage, or press <b>M</b> for the slide menu. The hash in the URL remembers the slide.</p></div>
+      <div class="card"><span class="tag">Code panels</span><h3>Left = code, right = lines</h3><p>The left panel shows the real file with line numbers. The right panel explains those exact line numbers. Panels scroll independently, so long files are fine.</p></div>
+      <div class="card"><span class="tag">Badges</span><h3>Cost at a glance</h3><p><span class="o">O(1)</span> constant, <span class="o">O(log n)</span> logarithmic, <span class="o warn">O(n)</span> linear, <span class="o bad">O(L)</span> proportional to word length. “n” is how many items are stored.</p></div>
+    </div>
+    <div class="callout"><b>The one habit that matters:</b> don’t memorize syntax. For each structure ask three questions — <b>what is stored in each node?</b>, <b>how are the nodes linked?</b>, and <b>which operation does that make cheap?</b></div>
+  </div>
+</section>
+
+<!-- ══════════════════ BIG PICTURE ══════════════════ -->
+<section class="slide s0" data-stage="0" data-title="The final architecture">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>The destination</div>
+    <h2>The final picture</h2>
+    <p class="lead">One command loop at the top, one engine in the middle, five structures underneath. Each structure exists because it makes one specific question fast.</p>
+    <pre class="diagram"><b>main.cpp</b> ── reads a line, picks a command, calls the engine
+   │
+   ▼
+<b>engine.h</b> ── MessagingEngine: owns every structure, prints results
+   │
+   ├──► <b>UserHashMap</b>      username → UserProfile        “Who is this user?”        <span class="cool">stage 2</span>
+   ├──► <b>ContactTrie</b>      prefix → matching usernames   “Who starts with ‘ad’?”    <span class="cool">stage 3</span>
+   ├──► <b>ChatHistoryDLL</b>   time-ordered messages         “What was said, in order?” <span class="pink">stage 4</span>
+   ├──► <b>inbox list</b>       per-user pending messages     “What has arrived for me?” <span class="hot">stage 5</span>
+   └──► <b>DispatchHeap</b>     messages by priority          “What should go first?”    <span class="hot">stage 6</span>
+                                   │
+                                   ▼
+                   <b>users.db</b> / <b>messages.db</b> ── survive a restart        <span class="pink">stage 8</span></pre>
+    <div class="grid g3">
+      <div class="card"><h3>Accounts (stage 2)</h3><p>A hash map turns a username into a profile without scanning every user.</p></div>
+      <div class="card"><h3>Search (stage 3)</h3><p>A trie shares prefixes, so “ad” can find adam and adil by walking two letters.</p></div>
+      <div class="card"><h3>Conversation (stage 4)</h3><p>A doubly linked list keeps messages in arrival order and makes append O(1).</p></div>
+      <div class="card"><h3>Delivery (stage 5)</h3><p>An inbox is a queue of pointers: cheap to append, cheap to clear, no copying.</p></div>
+      <div class="card"><h3>Priority (stage 6)</h3><p>A max-heap always keeps the most urgent queued message at the root.</p></div>
+      <div class="card"><h3>Memory (stage 8)</h3><p>Plain text files are written on exit and parsed back on startup.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ ROADMAP ══════════════════ -->
+<section class="slide s0" data-stage="0" data-title="Roadmap · the eight stages">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Roadmap</div>
+    <h2>Eight stages, 0 → 100%</h2>
+    <p class="lead">The codebase grows file by file. Nothing is thrown away — each stage keeps everything from the previous one and adds one layer.</p>
+    <div class="roadmap">
+      <button class="road" data-goto-stage="1"><span class="pct">0%</span><div class="n">STAGE 1</div><div class="t">Skeleton</div><div class="d">A command loop that does nothing yet.</div></button>
+      <button class="road" data-goto-stage="2"><span class="pct">15%</span><div class="n">STAGE 2</div><div class="t">Hash map</div><div class="d">Find accounts by username in one step.</div></button>
+      <button class="road" data-goto-stage="3"><span class="pct">30%</span><div class="n">STAGE 3</div><div class="t">Trie</div><div class="d">Find usernames by prefix.</div></button>
+      <button class="road" data-goto-stage="4"><span class="pct">45%</span><div class="n">STAGE 4</div><div class="t">Doubly linked list</div><div class="d">Keep each conversation in order.</div></button>
+      <button class="road" data-goto-stage="5"><span class="pct">60%</span><div class="n">STAGE 5</div><div class="t">Inbox</div><div class="d">Deliver messages to a user’s queue.</div></button>
+      <button class="road" data-goto-stage="6"><span class="pct">75%</span><div class="n">STAGE 6</div><div class="t">Max-heap</div><div class="d">Urgent messages go first.</div></button>
+      <button class="road" data-goto-stage="7"><span class="pct">90%</span><div class="n">STAGE 7</div><div class="t">Engine</div><div class="d">One class owns all the pieces.</div></button>
+      <button class="road" data-goto-stage="8"><span class="pct">100%</span><div class="n">STAGE 8</div><div class="t">Persistence</div><div class="d">Save to files and reload on startup.</div></button>
+    </div>
+    <div class="callout"><b>How to use the folders:</b> each folder is self-contained. <code>cd 3 &amp;&amp; make &amp;&amp; ./messenger</code> runs stage 3. Stage 8 is the finished project. Every stage prints its own progress banner.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ STAGE 1 ══════════════════ -->
+<section class="slide s1" data-stage="1" data-title="Stage 1 · Skeleton (0%)">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 1 of 8 · Skeleton</div>
+    <h2>Start with the conversation,<br>not with the data</h2>
+    <p class="lead">Before choosing a single data structure, the program needs a contract with the user: print a prompt, read a line, look at the first word, and decide what to do. In stage 1 only <code>/help</code> and <code>/quit</code> work; every other command admits that it is a stub.</p>
+    <div class="meter"><span style="width:0%"></span></div>
+    <div class="meter-label"><span>0% complete</span><span>Stage 1 / 8</span></div>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Added</span><h3>One file: main.cpp</h3><p>A banner, a help text, and an infinite read–decide loop. No headers, no data, no memory yet.</p></div>
+      <div class="card"><span class="tag">Why now</span><h3>Fix the interface first</h3><p>Deciding the command names early means later stages only fill in behaviour. The UI does not change as the structures appear.</p></div>
+      <div class="card"><span class="tag">New idea</span><h3>The command loop</h3><p>Programs that talk to a user are usually an event loop: wait for input, react, return to waiting.</p></div>
+    </div>
+    <div class="callout"><b>A skeleton is a promise.</b> Every command the finished app will have is already named here. At 0% the app can only say “not implemented yet” — but it can say it for every future feature.</div>
+  </div>
+</section>
+
+<section class="slide s1" data-stage="1" data-title="Stage 1 · Code: banner and setup">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 1 · Code walkthrough 1/2</div>
+    <h2>Banner, help, and the start of main</h2>
+    <p class="lead">The first half of <code>main.cpp</code> is pure setup: pull in the input/output library, print what the program is, and list the planned commands.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">1/main.cpp</span><span class="tag">lines 1–21</span></div>
+<pre><code class="cpp" data-start="1">// main.cpp - Stage 1/8 (0%) - command-loop skeleton only.
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+static void printProgress() {
+  std::cout &lt;&lt; "====================================================\n"
+               " Messenger - Stage 1/8 : Skeleton\n"
+               " Progress   0%  [..............................]\n"
+               "====================================================\n";
+}
+
+static void printHelp() {
+  std::cout &lt;&lt; "Planned commands:\n"
+               "  /register /login /logout /whoami\n"
+               "  /search /msg /urgent /dispatch /inbox /history /delete\n"
+               "  /help /quit\n";
+}
+
+int main() {
+  printProgress();
+  std::cout &lt;&lt; "No features yet - this stage is the empty shell.\n";
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">1</span><p><b>A comment.</b> The compiler ignores it; humans use it to record the stage and the owner.</p></div>
+          <div class="note"><span class="ln">2–3</span><p><b>Includes.</b> <code>&lt;iostream&gt;</code> gives <code>std::cout</code>/<code>std::cin</code>; <code>&lt;string&gt;</code> gives <code>std::string</code>. Headers are just declarations copied into this file.</p></div>
+          <div class="note"><span class="ln">5–10</span><p><b><code>printProgress</code>.</b> A function with no parameters and no return value. It prints a box and the 0% bar so every stage identifies itself at startup.</p></div>
+          <div class="note"><span class="ln">6–9</span><p><b>Adjacent string literals.</b> C++ joins neighbouring <code>"..."</code> pieces into one long string at compile time. <code>\n</code> means “new line”.</p></div>
+          <div class="note"><span class="ln">12–17</span><p><b><code>printHelp</code>.</b> Lists the planned commands. At this stage it is a menu of intentions, not working features.</p></div>
+          <div class="note"><span class="ln">19</span><p><b><code>int main()</code>.</b> The entry point. The operating system calls this when the program starts.</p></div>
+          <div class="note"><span class="ln">20–21</span><p><b>Startup output.</b> <code>printProgress()</code> runs first, then a one-line status message. <code>std::cout</code> is the standard output stream.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s1" data-stage="1" data-title="Stage 1 · Code: the read–decide loop">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 1 · Code walkthrough 2/2</div>
+    <h2>Read a line, decide, repeat</h2>
+    <p class="lead">This is the whole program: an infinite loop that blocks on input. It ends only when the user types <code>/quit</code> or signals end-of-input.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">1/main.cpp</span><span class="tag">lines 23–41</span></div>
+<pre><code class="cpp" data-start="23">  std::string line;
+  while (true) {
+    std::cout &lt;&lt; "&gt; ";
+    if (!std::getline(std::cin, line))
+      break;
+    if (line.empty())
+      continue;
+    if (line == "/quit")
+      break;
+    if (line == "/help") {
+      printHelp();
+      continue;
+    }
+    std::cout &lt;&lt; "Not implemented yet - this stage only proves the loop works.\n";
+  }
+
+  std::cout &lt;&lt; "Bye.\n";
+  return 0;
+}
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">23</span><p><b>The buffer.</b> One <code>std::string</code> reused for every line. Reusing it avoids allocating a new string each iteration.</p></div>
+          <div class="note"><span class="ln">24</span><p><b>The loop.</b> <code>while (true)</code> would run forever; the <code>break</code> statements are the exits.</p></div>
+          <div class="note"><span class="ln">25</span><p><b>Prompt.</b> Prints <code>&gt; </code> without a newline. <code>std::cin</code> is tied to <code>std::cout</code>, so the prompt is flushed before the program waits for input.</p></div>
+          <div class="note"><span class="ln">26–27</span><p><b>Read a line.</b> <code>std::getline</code> takes everything up to Enter and returns the stream. The <code>!</code> converts the stream to a boolean: false at end-of-file (Ctrl+D), so the loop exits.</p></div>
+          <div class="note"><span class="ln">28–29</span><p><b>Skip blanks.</b> An empty line has no command; <code>continue</code> jumps straight back to the prompt.</p></div>
+          <div class="note"><span class="ln">30–31</span><p><b>Exit command.</b> <code>break</code> leaves the loop and falls through to the goodbye message.</p></div>
+          <div class="note"><span class="ln">32–35</span><p><b>Help.</b> Prints the menu, then <code>continue</code> skips the “not implemented” fallback.</p></div>
+          <div class="note"><span class="ln">36</span><p><b>The fallback.</b> Anything else reaches this line. Later stages replace it with real command branches.</p></div>
+          <div class="note"><span class="ln">39–40</span><p><b>Clean exit.</b> <code>return 0</code> tells the operating system the program finished successfully.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ STAGE 2 ══════════════════ -->
+<section class="slide s2" data-stage="2" data-title="Stage 2 · Hash map (15%)">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 2 of 8 · Hash map</div>
+    <h2>Accounts: find a user in one step</h2>
+    <p class="lead">The app constantly asks “does this username exist, and is this the right password?”. Comparing against every user is <span class="o warn">O(n)</span>. A hash map turns the username into a bucket index, so the average lookup is <span class="o">O(1)</span> — independent of how many users exist.</p>
+    <div class="meter"><span style="width:15%"></span></div>
+    <div class="meter-label"><span>15% complete</span><span>Stage 2 / 8</span></div>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Added</span><h3>user_profile.h<br>user_hashmap.h</h3><p>A record for one account and a separate-chaining hash map that owns those records.</p></div>
+      <div class="card"><span class="tag">Question</span><h3>“Who is <code>adil</code>?”</h3><p>Not “list everyone” — just a direct key → value jump. Accounts are the first real state the app keeps.</p></div>
+      <div class="card"><span class="tag">Trade-off</span><h3>Memory for speed</h3><p>An array of buckets plus one small chain node per user. Extra memory buys near-constant lookup.</p></div>
+    </div>
+    <div class="callout"><b>Key idea:</b> a hash map does not search. It <b>computes</b> where the value should be, then checks only that one bucket.</div>
+  </div>
+</section>
+
+<section class="slide s2" data-stage="2" data-title="Stage 2 · Hash map from zero">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Concept · Hash map</div>
+    <h2>A row of buckets, and a clerk who computes the number</h2>
+    <p class="lead">Picture 101 mail slots. A hash function reads the username and returns a number; <code>% 101</code> turns that number into a slot. Two names can land in the same slot — that is a <b>collision</b> — so each slot holds a small linked list instead of a single item.</p>
+    <pre class="diagram">username        hash function                  bucket index
+"adil"  ───►  djb2: h = h*33 + c  ───►  5381…  % 101  =  7
+"adam"  ───►  djb2: h = h*33 + c  ───►  9127…  % 101  =  7   ← collision
+"bob"   ───►  djb2: h = h*33 + c  ───►  1934…  % 101  = 42
+
+buckets
+[ 0 ]  null
+[ … ]  null
+<b>[ 7 ]</b>  ["adil" | *profile] ──► ["adam" | *profile] ──► null
+[ … ]  null
+<b>[42 ]</b>  ["bob"  | *profile] ──► null</pre>
+    <div class="grid g3">
+      <div class="card"><h3>Hash function</h3><p>Deterministic: the same name always produces the same number. It should spread names evenly so buckets stay short.</p></div>
+      <div class="card"><h3>Collision</h3><p>Different keys, same bucket. Normal, not an error. The map must still distinguish them by comparing the full key.</p></div>
+      <div class="card"><h3>Separate chaining</h3><p>Each bucket points to a linked list of entries. Insert pushes at the head; lookup walks only that short list.</p></div>
+    </div>
+    <div class="callout"><b>Average vs worst case.</b> With a good spread, chains are short and lookup is <span class="o">O(1)</span> average. If every key collided, one chain would hold everything and lookup would degrade to <span class="o warn">O(n)</span>. The load factor <code>count / capacity</code> measures how crowded it is.</div>
+  </div>
+</section>
+
+<section class="slide s2" data-stage="2" data-title="Stage 2 · The account record">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 2 · Code walkthrough 1/4</div>
+    <h2>What one account stores</h2>
+    <p class="lead">Before the map, the value type. A <code>UserProfile</code> is a plain struct: an id, a username, a password hash, and an online flag. It is deliberately small — the inbox arrives later.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">2/user_profile.h</span><span class="tag">full file · 13 lines</span></div>
+<pre><code class="cpp" data-start="1">// user_profile.h - Stage 2/8 - one account. Owned by UserHashMap.
+// The inbox arrives in Stage 5.
+#pragma once
+#include &lt;string&gt;
+
+struct UserProfile {
+    int user_id;
+    std::string username, password_hash;
+    bool is_online;
+
+    UserProfile(int id, const std::string& name, const std::string& hash)
+        : user_id(id), username(name), password_hash(hash), is_online(false) {}
+};
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">1–2</span><p><b>Purpose and ownership.</b> The comment says the hash map, not the profile itself, is responsible for deleting it. Ownership is the key to avoiding leaks and double frees.</p></div>
+          <div class="note"><span class="ln">3</span><p><b><code>#pragma once</code>.</b> An include guard: if this header is included twice in one translation unit, the compiler reads it once. It prevents duplicate definitions.</p></div>
+          <div class="note"><span class="ln">4</span><p><b><code>&lt;string&gt;</code>.</b> Needed because the fields below are <code>std::string</code>. A header should include what it uses instead of relying on another file.</p></div>
+          <div class="note"><span class="ln">6</span><p><b><code>struct</code>.</b> Like a class, but members are public by default. This type is a simple data record; nothing needs hiding.</p></div>
+          <div class="note"><span class="ln">7</span><p><b><code>user_id</code>.</b> A stable integer identifier. The username is the key, but the id is convenient for records and files.</p></div>
+          <div class="note"><span class="ln">8</span><p><b>Two strings.</b> <code>username</code> is the unique key. <code>password_hash</code> stores a hash, never the raw password. Two declarations share one line; they are still two separate fields.</p></div>
+          <div class="note"><span class="ln">9</span><p><b><code>is_online</code>.</b> A boolean flag. Only one profile is “current” at a time, but the flag records login state.</p></div>
+          <div class="note"><span class="ln">11</span><p><b>Constructor.</b> <code>const std::string&amp;</code> means “pass by reference, and promise not to modify”. No copy is made for the arguments.</p></div>
+          <div class="note"><span class="ln">12</span><p><b>Initializer list.</b> <code>: user_id(id), …</code> initialises fields before the body runs. <code>is_online(false)</code> gives a safe default. An empty body <code>{}</code> means nothing else to do.</p></div>
+          <div class="note"><span class="ln">13</span><p><b>Semicolon.</b> A <code>struct</code> definition ends with one, unlike a function definition.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>Ownership rule for this project:</b> the hash map calls <code>new UserProfile</code> indirectly (the caller allocates), stores the pointer, and deletes every profile in its destructor. A pointer stored here is not a copy.</div>
+  </div>
+</section>
+
+<section class="slide s2" data-stage="2" data-title="Stage 2 · Hash + buckets + cleanup">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 2 · Code walkthrough 2/4</div>
+    <h2>The buckets, the hash, and the destructor</h2>
+    <p class="lead">The map is an array of chain heads. <code>hashOf</code> picks the index, the constructor creates empty buckets, and the destructor frees the whole structure.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">2/user_hashmap.h</span><span class="tag">lines 1–30</span></div>
+<pre><code class="cpp" data-start="1">// user_hashmap.h - Stage 2/8 - separate chaining, username -&gt; UserProfile*.
+// The map owns the profiles it stores.
+#pragma once
+#include &lt;string&gt;
+#include "user_profile.h"
+
+class UserHashMap {
+    struct Node { std::string key; UserProfile* value; Node* next; };
+    Node** buckets;
+    int capacity;
+    int count;
+
+    size_t hashOf(const std::string&amp; s) const {
+        size_t h = 5381;
+        for (unsigned char c : s) h = h * 33 + c;
+        return h % (size_t)capacity;
+    }
+
+public:
+    explicit UserHashMap(int cap = 101) : capacity(cap), count(0) {
+        buckets = new Node*[capacity];
+        for (int i = 0; i &lt; capacity; i++) buckets[i] = nullptr;
+    }
+    ~UserHashMap() {
+        for (int i = 0; i &lt; capacity; i++)
+            for (Node* n = buckets[i]; n; ) { Node* nx = n-&gt;next; delete n-&gt;value; delete n; n = nx; }
+        delete[] buckets;
+    }
+    UserHashMap(const UserHashMap&amp;) = delete;
+    UserHashMap&amp; operator=(const UserHashMap&amp;) = delete;
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">1–2</span><p><b>Design note.</b> “Separate chaining” means collisions are stored in a chain. “Owns” means this class frees the profiles.</p></div>
+          <div class="note"><span class="ln">3–5</span><p><b>Header setup.</b> One include guard, the string library, and the profile definition the map stores.</p></div>
+          <div class="note"><span class="ln">7</span><p><b>The map class.</b> Everything after this is private until the <code>public:</code> label on line 19.</p></div>
+          <div class="note"><span class="ln">8</span><p><b>Chain node.</b> Each entry stores the <b>key</b> (username), a <b>pointer</b> to the profile, and a <b>next</b> pointer to the following entry in the same bucket.</p></div>
+          <div class="note"><span class="ln">9</span><p><b><code>Node** buckets</code>.</b> Read it inside-out: <code>buckets</code> points to an array whose elements are <code>Node*</code>. So <code>buckets[i]</code> is the head pointer of bucket <code>i</code>.</p></div>
+          <div class="note"><span class="ln">10–11</span><p><b>Metadata.</b> <code>capacity</code> is the number of buckets (101). <code>count</code> is the number of stored users. Their ratio is the load factor.</p></div>
+          <div class="note"><span class="ln">13</span><p><b><code>hashOf</code>.</b> A private helper. <code>const</code> at the end promises it will not modify the map. It takes the key by const reference.</p></div>
+          <div class="note"><span class="ln">14</span><p><b>Seed.</b> 5381 is the traditional starting value for the djb2 hash. Any fixed value works; this one is well known.</p></div>
+          <div class="note"><span class="ln">15</span><p><b>Fold each character.</b> <code>h * 33 + c</code> = <code>(h &lt;&lt; 5) + h + c</code>. It mixes every character into the running number. <code>unsigned char</code> prevents negative byte values.</p></div>
+          <div class="note"><span class="ln">16</span><p><b>Collapse to an index.</b> The hash can be huge; <code>% capacity</code> maps it into <code>0 … capacity-1</code>. This is the only place the array size matters.</p></div>
+          <div class="note"><span class="ln">20</span><p><b>Constructor.</b> <code>explicit</code> stops the compiler from silently converting an <code>int</code> into a map. The default capacity is 101; <code>count</code> starts at zero.</p></div>
+          <div class="note"><span class="ln">21–22</span><p><b>Allocate and clear.</b> <code>new Node*[capacity]</code> creates the array of heads. The loop sets every bucket to <code>nullptr</code> so no slot contains garbage.</p></div>
+          <div class="note"><span class="ln">24–28</span><p><b>Destructor.</b> For each bucket, walk its chain. Save <code>next</code> first, delete the profile (the map owns it), delete the chain node, then advance. Finally <code>delete[]</code> the array — bracket <code>[]</code> because it was allocated with <code>new[]</code>.</p></div>
+          <div class="note"><span class="ln">29–30</span><p><b>No copying.</b> The compiler-generated copy would copy the bucket pointers, so two maps would try to delete the same profiles. <code>= delete</code> forbids copying entirely.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s2" data-stage="2" data-title="Stage 2 · Insert, lookup, remove">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 2 · Code walkthrough 3/4</div>
+    <h2>Insert at the head, walk to find, unlink to remove</h2>
+    <p class="lead">These three operations are the whole map interface. Notice that every one starts by hashing the key — there is no scanning of other buckets.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">2/user_hashmap.h</span><span class="tag">lines 32–61</span></div>
+<pre><code class="cpp" data-start="32">    bool insert(const std::string&amp; key, UserProfile* v) {
+        if (lookup(key)) return false;
+        size_t i = hashOf(key);
+        buckets[i] = new Node{key, v, buckets[i]};   // push at head of chain
+        count++;
+        return true;
+    }
+    UserProfile* lookup(const std::string&amp; key) const {
+        for (Node* n = buckets[hashOf(key)]; n; n = n-&gt;next)
+            if (n-&gt;key == key) return n-&gt;value;
+        return nullptr;
+    }
+    bool remove(const std::string&amp; key) {
+        size_t i = hashOf(key);
+        Node* prev = nullptr;
+        for (Node* n = buckets[i]; n; prev = n, n = n-&gt;next)
+            if (n-&gt;key == key) {
+                if (prev) prev-&gt;next = n-&gt;next; else buckets[i] = n-&gt;next;
+                delete n-&gt;value; delete n; count--;
+                return true;
+            }
+        return false;
+    }
+    int size() const { return count; }
+
+    template &lt;class F&gt; void forEach(F f) const {
+        for (int i = 0; i &lt; capacity; i++)
+            for (Node* n = buckets[i]; n; n = n-&gt;next) f(n-&gt;value);
+    }
+};
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">32</span><p><b><code>insert</code>.</b> Takes the key and an already-allocated profile pointer. Returns whether it was inserted.</p></div>
+          <div class="note"><span class="ln">33</span><p><b>Duplicate guard.</b> <code>lookup</code> walks only one chain. If the key exists, return false without taking ownership of <code>v</code>.</p></div>
+          <div class="note"><span class="ln">34</span><p><b>Choose the bucket.</b> Same hash function as lookup, so a key always lands in the same place.</p></div>
+          <div class="note"><span class="ln">35</span><p><b>Push at the head.</b> The new node's <code>next</code> is the old head. This is <span class="o">O(1)</span>: no walking, no tail pointer needed.</p></div>
+          <div class="note"><span class="ln">36–37</span><p><b>Bookkeeping.</b> Increment the size and report success. The map now owns <code>v</code>.</p></div>
+          <div class="note"><span class="ln">39–40</span><p><b><code>lookup</code>.</b> Hash the key, start at that bucket's head, and walk the chain. <code>n</code> itself is the condition: the loop stops at <code>nullptr</code>.</p></div>
+          <div class="note"><span class="ln">41–42</span><p><b>Compare the full key.</b> Different keys may share a bucket, so a matching bucket is not enough. Return the value, or <code>nullptr</code> if the chain ends.</p></div>
+          <div class="note"><span class="ln">44–46</span><p><b><code>remove</code> setup.</b> Find the bucket and keep a <code>prev</code> pointer; unlinking a singly linked node needs the node before it.</p></div>
+          <div class="note"><span class="ln">47–49</span><p><b>Walk and unlink.</b> When the key matches, point <code>prev-&gt;next</code> past the node. If there is no previous node, the node was the head, so update <code>buckets[i]</code>.</p></div>
+          <div class="note"><span class="ln">50–51</span><p><b>Free and report.</b> Delete the owned profile, then the chain node, decrement the size, and return true.</p></div>
+          <div class="note"><span class="ln">53–55</span><p><b>Not found / size.</b> Return false if the chain ends. <code>size()</code> is a one-line getter.</p></div>
+          <div class="note"><span class="ln">57–60</span><p><b><code>forEach</code>.</b> A template accepts any callable <code>f</code>. It visits every bucket and every chain node, calling <code>f(value)</code>. Stage 8 uses this to write every user to disk without exposing the internals.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s2" data-stage="2" data-title="Stage 2 · Register and login flow">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 2 · Code walkthrough 4/4</div>
+    <h2>How a command uses the map</h2>
+    <p class="lead">The map is only useful through the command loop. Registration checks for a duplicate, allocates a profile, and inserts it. Login finds the profile and compares hashes. <code>current</code> is a borrowed pointer, not a second owner.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">2/main.cpp</span><span class="tag">lines 56–84</span></div>
+<pre><code class="cpp" data-start="56">    else if (cmd == "/register" || cmd == "/login") {
+      std::string user, pass;
+      in &gt;&gt; user &gt;&gt; pass;
+      if (user.empty() || pass.empty()) {
+        std::cout &lt;&lt; "Usage: " &lt;&lt; cmd &lt;&lt; " &lt;user&gt; &lt;pass&gt;\n";
+        continue;
+      }
+      user = toLower(user);
+      if (cmd == "/register") {
+        if (users.lookup(user)) {
+          std::cout &lt;&lt; "That username is taken.\n";
+        } else {
+          users.insert(user, new UserProfile(next_user_id++, user,
+                                             hashPassword(pass)));
+          std::cout &lt;&lt; "Registered " &lt;&lt; user &lt;&lt; ".\n";
+        }
+      } else {
+        UserProfile *u = users.lookup(user);
+        if (!u || u-&gt;password_hash != hashPassword(pass)) {
+          std::cout &lt;&lt; "Wrong username or password.\n";
+        } else {
+          if (current)
+            current-&gt;is_online = false;
+          current = u;
+          u-&gt;is_online = true;
+          std::cout &lt;&lt; "Logged in as " &lt;&lt; user &lt;&lt; ".\n";
+        }
+      }
+    }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">56</span><p><b>Two commands, one branch.</b> Both need a username and password, so parsing is shared; line 64 decides which action runs.</p></div>
+          <div class="note"><span class="ln">57–58</span><p><b>Parse.</b> <code>in</code> is an <code>istringstream</code> over the whole line. <code>&gt;&gt;</code> skips spaces and reads one whitespace-separated token at a time.</p></div>
+          <div class="note"><span class="ln">59–62</span><p><b>Validate.</b> <code>empty()</code> catches missing arguments. <code>continue</code> returns to the prompt without doing anything.</p></div>
+          <div class="note"><span class="ln">63</span><p><b>Normalise.</b> Usernames are lowercased so <code>Adil</code> and <code>adil</code> are the same key.</p></div>
+          <div class="note"><span class="ln">65–67</span><p><b>Duplicate check.</b> One hash lookup. If found, nothing is allocated.</p></div>
+          <div class="note"><span class="ln">68–69</span><p><b>Allocate and insert.</b> <code>new UserProfile(...)</code> creates the object; <code>users.insert</code> stores the pointer. <code>next_user_id++</code> returns the current id, then increments. The map now owns the profile.</p></div>
+          <div class="note"><span class="ln">73–75</span><p><b>Login lookup.</b> <code>u</code> is a borrowed pointer. If it is null, or the stored hash differs from the freshly hashed password, reject. <code>||</code> short-circuits, so <code>u-&gt;...</code> is safe.</p></div>
+          <div class="note"><span class="ln">77–80</span><p><b>Switch the current user.</b> Log the previous user out, point <code>current</code> at the found profile, and mark it online. The map still owns the object; <code>current</code> may not delete it.</p></div>
+          <div class="note sep"><span class="ln">84–100</span><p><b><code>/logout</code> and <code>/whoami</code>.</b> Logout flips the flag and sets <code>current = nullptr</code>. <code>whoami</code> only reads the pointer. In both cases, clearing the pointer does not free the profile.</p></div>
+          <div class="note sep"><span class="ln">hash</span><p><b><code>hashPassword</code>.</b> <code>std::hash&lt;std::string&gt;</code> produces a number, converted to text. This is a demo placeholder, not secure password storage — real systems use a salted, slow hash such as Argon2.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>Memory check:</b> if <code>insert</code> fails after <code>new</code>, the profile would leak. The earlier <code>lookup</code> makes failure impossible here, but a production map would take ownership directly (or return a smart pointer).</div>
+  </div>
+</section>
+
+<!-- ══════════════════ STAGE 3 ══════════════════ -->
+<section class="slide s3" data-stage="3" data-title="Stage 3 · Trie (30%)">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 3 of 8 · Trie</div>
+    <h2>Contact search: find names by prefix</h2>
+    <p class="lead">A hash map answers “is this exact name here?”. It cannot answer “show me everyone whose name starts with <code>ad</code>” without visiting every user. A <b>trie</b> (prefix tree) stores usernames character by character, so a prefix is literally a path from the root.</p>
+    <div class="meter"><span style="width:30%"></span></div>
+    <div class="meter-label"><span>30% complete</span><span>Stage 3 / 8</span></div>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Added</span><h3>contact_trie.h</h3><p>One node per prefix. Registering a name now writes it to the hash map <b>and</b> to the trie.</p></div>
+      <div class="card"><span class="tag">Question</span><h3>“Who starts with <code>ad</code>?”</h3><p>Walk <code>a</code>, then <code>d</code>, then collect every complete name below that node.</p></div>
+      <div class="card"><span class="tag">Trade-off</span><h3>Shared prefixes save work</h3><p><code>adam</code> and <code>adil</code> share the <code>ad</code> path. The cost is memory: each node has 128 child slots.</p></div>
+    </div>
+    <div class="callout"><b>Key idea:</b> in a trie, the <b>path</b> is the string. You never compare whole names while walking a prefix — you only compare one character per level.</div>
+  </div>
+</section>
+
+<section class="slide s3" data-stage="3" data-title="Stage 3 · How a trie works">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Concept · Trie</div>
+    <h2>One node per character, one path per name</h2>
+    <p class="lead">Each node owns an array of 128 child pointers — one per ASCII character. Most are <code>nullptr</code>. A boolean <code>is_end</code> marks the node where a complete username finishes. Insert walks (and creates) the path; autocomplete walks the prefix, then explores the subtree.</p>
+    <pre class="diagram">Insert <b>"adam"</b>, <b>"adil"</b>, <b>"abby"</b>:
+
+                (root)
+                  │
+                  a
+                /   \
+               b     d
+               │     │
+               b     ├── a ── m   <span class="hot">is_end</span>  → "adam"
+               │     └── i ── l   <span class="hot">is_end</span>  → "adil"
+               y
+             <span class="hot">is_end</span>  → "abby"
+
+Search prefix <b>"ad"</b>:  root → a → d, then collect the subtree
+                     → "adam", "adil"   (a before i, so alphabetical)
+Search prefix <b>"ab"</b>:  root → a → b, collect → "abby"
+Search prefix <b>"z"</b> :  no child 'z' → 0 matches, immediately</pre>
+    <div class="grid g3">
+      <div class="card"><h3>Why 128?</h3><p>ASCII has 128 codes. <code>next[c]</code> goes directly to the child for character <code>c</code> — no searching a list of children.</p></div>
+      <div class="card"><h3>Why <code>is_end</code>?</h3><p><code>ad</code> may be a prefix of <code>adam</code> without being a username itself. The flag distinguishes “a path exists” from “a word ends here”.</p></div>
+      <div class="card"><h3>The DFS</h3><p>Depth-first search explores children in character order. Recursion carries the current prefix; <code>push_back</code> adds a letter, <code>pop_back</code> undoes it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s3" data-stage="3" data-title="Stage 3 · Trie code, line by line">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 3 · Code walkthrough</div>
+    <h2>The whole trie</h2>
+    <p class="lead">Fifty-four lines: a node, a recursive collector, insert, and autocomplete. The recursion is the only tricky part — it is a depth-first walk that writes down every complete word it passes.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">3/contact_trie.h</span><span class="tag">full file · 54 lines</span></div>
+<pre><code class="cpp" data-start="1">// contact_trie.h - Stage 3/8 - prefix tree over usernames (ASCII).
+#pragma once
+#include &lt;string&gt;
+
+class ContactTrie {
+    struct Node {
+        Node* next[128];
+        bool is_end;
+        Node() : is_end(false) { for (int i = 0; i &lt; 128; i++) next[i] = nullptr; }
+        ~Node() { for (int i = 0; i &lt; 128; i++) delete next[i]; }
+    };
+    Node* root;
+
+    // DFS under a node, appending every complete word to out[] (alphabetical).
+    void collect(Node* n, std::string&amp; cur, std::string* out, int&amp; found, int max) const {
+        if (found &gt;= max) return;
+        if (n-&gt;is_end) out[found++] = cur;
+        for (int c = 0; c &lt; 128; c++)
+            if (n-&gt;next[c]) {
+                cur.push_back((char)c);
+                collect(n-&gt;next[c], cur, out, found, max);
+                cur.pop_back();
+            }
+    }
+
+public:
+    ContactTrie() : root(new Node()) {}
+    ~ContactTrie() { delete root; }
+    ContactTrie(const ContactTrie&amp;) = delete;
+    ContactTrie&amp; operator=(const ContactTrie&amp;) = delete;
+
+    void insert(const std::string&amp; word) {               // O(L)
+        Node* n = root;
+        for (unsigned char c : word) {
+            if (c &gt;= 128) continue;
+            if (!n-&gt;next[c]) n-&gt;next[c] = new Node();
+            n = n-&gt;next[c];
+        }
+        n-&gt;is_end = true;
+    }
+
+    // Fills out[] with up to max matches, returns how many. O(L + K).
+    int autocomplete(const std::string&amp; prefix, std::string* out, int max) const {
+        Node* n = root;
+        for (unsigned char c : prefix) {
+            if (c &gt;= 128 || !n-&gt;next[c]) return 0;
+            n = n-&gt;next[c];
+        }
+        std::string cur = prefix;
+        int found = 0;
+        collect(n, cur, out, found, max);
+        return found;
+    }
+};
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">1–3</span><p><b>Header setup.</b> Purpose comment, include guard, and the string library for <code>std::string</code>.</p></div>
+          <div class="note"><span class="ln">5–6</span><p><b>Trie and node.</b> The trie itself stores only one pointer, <code>root</code>. Everything lives in the nodes.</p></div>
+          <div class="note"><span class="ln">7</span><p><b><code>next[128]</code>.</b> An array of 128 child pointers indexed by ASCII code. <code>next['a']</code> is the <code>a</code> child. Unused slots are <code>nullptr</code>.</p></div>
+          <div class="note"><span class="ln">8</span><p><b><code>is_end</code>.</b> True when the path from the root to here spells a complete username. Without it, <code>ad</code> and <code>adam</code> would be indistinguishable.</p></div>
+          <div class="note"><span class="ln">9</span><p><b>Node constructor.</b> <code>is_end</code> starts false; the loop nulls all 128 child slots. A <code>Node</code> is always born empty and safe to walk.</p></div>
+          <div class="note"><span class="ln">10</span><p><b>Node destructor.</b> Deletes every existing child. Each child deletes its own children, so the entire subtree disappears recursively. Depth is at most the longest username.</p></div>
+          <div class="note"><span class="ln">12</span><p><b><code>root</code>.</b> The empty node that represents “no characters typed yet”. It has no character of its own.</p></div>
+          <div class="note"><span class="ln">14–15</span><p><b><code>collect</code>.</b> Recursive DFS. <code>cur</code> is the prefix built so far; <code>out</code> is the result array; <code>found</code> is passed by reference so all calls share one counter; <code>max</code> is the cap.</p></div>
+          <div class="note"><span class="ln">16</span><p><b>Capacity check.</b> Stop exploring once the output is full. This keeps the recursion from walking a huge subtree after the caller has enough matches.</p></div>
+          <div class="note"><span class="ln">17</span><p><b>Record a word.</b> If this node ends a username, store the current prefix and increment <code>found</code>. Post-increment uses the old index, then adds one.</p></div>
+          <div class="note"><span class="ln">18–19</span><p><b>Alphabetical order.</b> Loop characters <code>0…127</code> in ascending order. Visiting children in that order makes the output sorted automatically.</p></div>
+          <div class="note"><span class="ln">20–22</span><p><b>Descend and backtrack.</b> Add the character, recurse into the child, then remove it. <code>pop_back</code> is essential: the <code>cur</code> string must be restored before trying the next child.</p></div>
+          <div class="note"><span class="ln">27–30</span><p><b>Trie lifetime.</b> The constructor allocates one root. The destructor deletes it, which recursively deletes the whole tree. Copying is forbidden because two tries would free the same nodes.</p></div>
+          <div class="note"><span class="ln">32–37</span><p><b><code>insert</code>.</b> Start at the root; for each character, follow the existing child or create one, then descend. <code>if (c &gt;= 128) continue;</code> skips non-ASCII bytes instead of writing out of bounds.</p></div>
+          <div class="note"><span class="ln">39</span><p><b>Mark the end.</b> After the last character, set <code>is_end</code>. Intermediate nodes keep <code>is_end == false</code> unless another name ends there.</p></div>
+          <div class="note"><span class="ln">43–48</span><p><b>Walk the prefix.</b> Starting at the root, follow one child per character. If a child is missing, no username can have this prefix, so return 0 immediately. This is <span class="o bad">O(L)</span>, where L is the prefix length.</p></div>
+          <div class="note"><span class="ln">49–52</span><p><b>Collect the subtree.</b> Start <code>cur</code> as the prefix, then DFS below the prefix node. The result is up to <code>max</code> matches in alphabetical order. Total cost <span class="o bad">O(L + K)</span> for K matches.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s3" data-stage="3" data-title="Stage 3 · The /search command">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 3 · How the command uses it</div>
+    <h2>One call, a fixed buffer, a count</h2>
+    <p class="lead">The command layer does not know how the trie works. It lowercases the prefix, hands over a fixed array and a maximum, and prints the count of matches the trie returned.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">3/main.cpp</span><span class="tag">lines 101–117</span></div>
+<pre><code class="cpp" data-start="101">    } else if (cmd == "/search") {
+      std::string prefix;
+      in &gt;&gt; prefix;
+      if (prefix.empty()) {
+        std::cout &lt;&lt; "Usage: /search &lt;prefix&gt;\n";
+        continue;
+      }
+      std::string out[20];
+      int k = trie.autocomplete(toLower(prefix), out, 20);
+      if (k == 0) {
+        std::cout &lt;&lt; "No matches.\n";
+      } else {
+        std::cout &lt;&lt; "Matches:";
+        for (int i = 0; i &lt; k; i++)
+          std::cout &lt;&lt; " " &lt;&lt; out[i];
+        std::cout &lt;&lt; "\n";
+      }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">101–103</span><p><b>Branch and parse.</b> The command word was already read; <code>in &gt;&gt; prefix</code> reads the next token.</p></div>
+          <div class="note"><span class="ln">104–107</span><p><b>Empty prefix guard.</b> Without it, the trie would collect the whole address book from the root. The command asks for an explicit prefix.</p></div>
+          <div class="note"><span class="ln">108</span><p><b>Fixed result buffer.</b> Twenty strings on the stack. The caller owns them; the trie writes into this array and never allocates a result list.</p></div>
+          <div class="note"><span class="ln">109</span><p><b>The call.</b> <code>autocomplete</code> returns how many slots it filled. <code>toLower</code> keeps search consistent with registration, which also lowercases.</p></div>
+          <div class="note"><span class="ln">110–116</span><p><b>Print.</b> Zero means no matches. Otherwise print each name up to <code>k</code>. Because the trie visits characters in order, the list is alphabetical.</p></div>
+          <div class="note sep"><span class="ln">register</span><p><b>Where names enter.</b> Stage 3 adds one line to registration: <code>trie.insert(user)</code>. The username now lives in two structures — the hash map for exact lookup, the trie for prefix lookup. Each structure is optimised for a different question.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>Duplication is deliberate.</b> The hash map stores the profile; the trie stores only the name. The trie does not need to own the account — it only needs the spelling to guide a search.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ STAGE 4 ══════════════════ -->
+<section class="slide s4" data-stage="4" data-title="Stage 4 · Doubly linked list (45%)">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 4 of 8 · Doubly linked list</div>
+    <h2>Chat history: keep every conversation in order</h2>
+    <p class="lead">Messages arrive over time and must be shown oldest-to-newest. A doubly linked list with a tail pointer appends in <span class="o">O(1)</span>, walks backwards from the newest message, and never moves existing nodes. You already know this structure — here it becomes the owner of the messages.</p>
+    <div class="meter"><span style="width:45%"></span></div>
+    <div class="meter-label"><span>45% complete</span><span>Stage 4 / 8</span></div>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Added</span><h3>message.h<br>chat_dll.h</h3><p>A message record and one doubly linked list per pair of users.</p></div>
+      <div class="card"><span class="tag">Question</span><h3>“What was said, in order?”</h3><p>Append at the tail, read backwards from the tail, and locate a specific id.</p></div>
+      <div class="card"><span class="tag">Ownership</span><h3>The DLL owns the nodes</h3><p>The priority heap and inboxes will only hold <b>pointers</b> to these messages. One owner prevents double deletion.</p></div>
+    </div>
+    <div class="callout"><b>New layer:</b> conversations are themselves a singly linked list. Each <code>Conversation</code> contains one <code>ChatHistoryDLL</code>. So there is a list of conversations, and each conversation is a list of messages.</div>
+  </div>
+</section>
+
+<section class="slide s4" data-stage="4" data-title="Stage 4 · Conversations and ownership">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Concept · One list per pair</div>
+    <h2>Two users, one shared history</h2>
+    <p class="lead">A message from adil to bob and a message from bob to adil belong to the same conversation. The engine sorts the two usernames before creating the conversation, so <code>(adil,bob)</code> and <code>(bob,adil)</code> resolve to the same object. The outer list finds the conversation; the inner DLL orders the messages.</p>
+    <pre class="diagram"><b>outer list: conversations</b>
+[adil|bob] ──► [adil|zoe] ──► [bob|zoe] ──► null
+     │
+     ▼  ChatHistoryDLL
+null ◄══ [m1] ⇄⇄ [m2] ⇄⇄ [m3] ══► null
+          head              tail
+
+each node:  prev ◄── [ data | * ] ──► next
+data: msg_id, sender, receiver, content, timestamp, priority, is_deleted</pre>
+    <div class="grid g3">
+      <div class="card"><h3>Sorted pair</h3><p><code>a = min(x,y)</code>, <code>b = max(x,y)</code>. One canonical key per conversation, no matter who sends first.</p></div>
+      <div class="card"><h3>Outer list</h3><p>Conversations are found by walking a short singly linked list. A hash map would be faster at scale, but the outer list keeps the stage small.</p></div>
+      <div class="card"><h3>Why a DLL?</h3><p><code>tail</code> makes append <span class="o">O(1)</span>; <code>prev</code> lets <code>getRecent</code> walk backwards from the newest message; <code>next</code> supports saving oldest-first.</p></div>
+    </div>
+    <div class="callout"><b>Pointer picture:</b> the heap later holds <code>MessageNode*</code>, the inbox holds the same <code>MessageNode*</code>, and the conversation DLL still owns the object. Deleting the conversation frees the message; deleting an inbox entry only frees the little wrapper.</div>
+  </div>
+</section>
+
+<section class="slide s4" data-stage="4" data-title="Stage 4 · The message node">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 4 · Code walkthrough 1/3</div>
+    <h2>Anatomy of a message</h2>
+    <p class="lead">Everything the rest of the project needs is in this one struct: identity, routing, content, priority, a soft-delete flag, and the two links used by the conversation list.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">4/message.h</span><span class="tag">full file · 18 lines</span></div>
+<pre><code class="cpp" data-start="1">// message.h - Stage 4/8 - shared record. Included by chat_dll.h,
+// dispatch_heap.h and user_profile.h.
+#pragma once
+#include &lt;string&gt;
+
+struct MessageNode {
+    int msg_id;
+    std::string sender, receiver, content, timestamp;
+    int priority;          // 0 normal, 1 catch-up, 2 urgent
+    bool is_deleted;       // soft delete: node stays in the list
+    MessageNode* prev;     // links used by ChatHistoryDLL
+    MessageNode* next;
+
+    MessageNode(int id, const std::string& s, const std::string& r,
+                const std::string& c, int p, const std::string& t)
+        : msg_id(id), sender(s), receiver(r), content(c), timestamp(t),
+          priority(p), is_deleted(false), prev(nullptr), next(nullptr) {}
+};
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">1–4</span><p><b>Shared header.</b> Three other headers include this one, so the message definition lives in exactly one place.</p></div>
+          <div class="note"><span class="ln">6</span><p><b>The node.</b> A <code>struct</code> with both data and links. It is the unit stored by the conversation list.</p></div>
+          <div class="note"><span class="ln">7</span><p><b><code>msg_id</code>.</b> A unique integer. Used by <code>/delete</code>, and as the tie-breaker in the priority heap.</p></div>
+          <div class="note"><span class="ln">8</span><p><b>Four strings.</b> Who sent it, who receives it, the body, and a timestamp. The timestamp is stored as text — here it is the epoch seconds converted with <code>to_string</code>.</p></div>
+          <div class="note"><span class="ln">9</span><p><b><code>priority</code>.</b> 0 = normal, 1 = catch-up, 2 = urgent. Stage 6’s heap orders by this number. The comment documents the encoding.</p></div>
+          <div class="note"><span class="ln">10</span><p><b><code>is_deleted</code>.</b> Soft delete: the node stays in the list, but printing shows “This message was deleted”. Keeping the node preserves ids and any pointers held elsewhere.</p></div>
+          <div class="note"><span class="ln">11–12</span><p><b>Two links.</b> <code>prev</code> and <code>next</code> are the DLL links. They are set by <code>ChatHistoryDLL</code>; other structures must not reuse them.</p></div>
+          <div class="note"><span class="ln">14–15</span><p><b>Constructor.</b> Takes all data by const reference (no copies for the arguments) and initialises the fields in declaration order.</p></div>
+          <div class="note"><span class="ln">16–18</span><p><b>Safe defaults.</b> A new message is not deleted and has no neighbours yet: <code>prev</code> and <code>next</code> start as <code>nullptr</code>. <code>appendMessage</code> fills them in.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s4" data-stage="4" data-title="Stage 4 · DLL fields, append, destroy">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 4 · Code walkthrough 2/3</div>
+    <h2>The list owns, links, and frees</h2>
+    <p class="lead">You know how a DLL works; the new part is <b>ownership</b>. The list deletes every node in its destructor, and <code>appendMessage</code> wires a node that was allocated by the engine.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">4/chat_dll.h</span><span class="tag">lines 1–32</span></div>
+<pre><code class="cpp" data-start="1">// chat_dll.h - Stage 4/8 - one doubly linked list per conversation.
+// The list owns its MessageNodes (heap and inboxes only hold pointers).
+#pragma once
+#include "message.h"
+
+class ChatHistoryDLL {
+  MessageNode *head;
+  MessageNode *tail;
+  int count;
+
+public:
+  ChatHistoryDLL() : head(nullptr), tail(nullptr), count(0) {}
+  ~ChatHistoryDLL() {
+    while (head) {
+      MessageNode *n = head-&gt;next;
+      delete head;
+      head = n;
+    }
+  }
+  ChatHistoryDLL(const ChatHistoryDLL &) = delete;
+  ChatHistoryDLL &amp;operator=(const ChatHistoryDLL &amp;) = delete;
+
+  void appendMessage(MessageNode *m) { // O(1)
+    m-&gt;prev = tail;
+    m-&gt;next = nullptr;
+    if (tail)
+      tail-&gt;next = m;
+    else
+      head = m;
+    tail = m;
+    count++;
+  }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">1–2</span><p><b>Ownership contract.</b> Two comments that explain the whole memory model: the list owns the messages; other structures borrow them.</p></div>
+          <div class="note"><span class="ln">3–4</span><p><b>Header setup.</b> Include guard and the message definition.</p></div>
+          <div class="note"><span class="ln">7–9</span><p><b>State.</b> <code>head</code> and <code>tail</code> are the two ends; <code>count</code> makes <code>size()</code> and <code>getRecent</code> constant-time to start.</p></div>
+          <div class="note"><span class="ln">12</span><p><b>Empty list.</b> All pointers null and count zero. No dummy node is used, so every operation must handle the empty case.</p></div>
+          <div class="note"><span class="ln">13–19</span><p><b>Destructor.</b> While a head exists: save the next node, delete the head (which frees the message), then advance. Saving <code>next</code> first is vital — after <code>delete head</code> the link is gone.</p></div>
+          <div class="note"><span class="ln">20–21</span><p><b>No copying.</b> Copying the pointers would make two lists own the same nodes. Deleted copy operations prevent a double free.</p></div>
+          <div class="note"><span class="ln">23</span><p><b><code>appendMessage</code>.</b> Takes a pointer to a node that already exists. It does not allocate the message; it only links it.</p></div>
+          <div class="note"><span class="ln">24–25</span><p><b>Wire the new tail.</b> Its <code>prev</code> is the old tail; its <code>next</code> is null because it is now last.</p></div>
+          <div class="note"><span class="ln">26–29</span><p><b>Two cases.</b> If the list was non-empty, the old tail points forward to the new node. If it was empty, the new node is also the head.</p></div>
+          <div class="note"><span class="ln">30–31</span><p><b>Update metadata.</b> Move <code>tail</code> forward and increment the count. No traversal, so append is <span class="o">O(1)</span>.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s4" data-stage="4" data-title="Stage 4 · Find, soft-delete, recent">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 4 · Code walkthrough 3/3</div>
+    <h2>Searching backwards, deleting softly, reading the last n</h2>
+    <p class="lead">The tail pointer is the newest message. Searching from the tail finds recent messages fast and supports <code>getRecent</code>, which fills a caller-provided array oldest-to-newest.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">4/chat_dll.h</span><span class="tag">lines 34–67</span></div>
+<pre><code class="cpp" data-start="34">  MessageNode *findById(int id) const { // newest first
+    for (MessageNode *n = tail; n; n = n-&gt;prev)
+      if (n-&gt;msg_id == id)
+        return n;
+    return nullptr;
+  }
+
+  bool softDelete(int id) {
+    MessageNode *m = findById(id);
+    if (!m)
+      return false;
+    m-&gt;is_deleted = true;
+    return true;
+  }
+
+  // Fills out[0..k-1] oldest to newest with the last n messages. Returns k.
+  int getRecent(int n, MessageNode **out) const {
+    int k = (n &lt; count) ? n : count;
+    MessageNode *cur = tail;
+    for (int i = k - 1; i &gt;= 0; i--) {
+      out[i] = cur;
+      cur = cur-&gt;prev;
+    }
+    return k;
+  }
+
+  int size() const { return count; }
+
+  template &lt;class F&gt;
+  void forEach(F f) const { // oldest to newest, used by save() in Stage 8
+    for (MessageNode *n = head; n; n = n-&gt;next)
+      f(n);
+  }
+};
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">34–38</span><p><b><code>findById</code>.</b> Start at <code>tail</code> and follow <code>prev</code>. Because the loop begins at the newest node, a recently sent id is found quickly. Return <code>nullptr</code> if the walk reaches the head and finds nothing.</p></div>
+          <div class="note"><span class="ln">41–47</span><p><b><code>softDelete</code>.</b> Find the node; if missing, return false. Otherwise set <code>is_deleted = true</code> and leave every link intact. The node still occupies its place, so ordering and pointers remain valid. <code>printMessage</code> hides the content later.</p></div>
+          <div class="note"><span class="ln">50–51</span><p><b><code>getRecent</code>.</b> <code>k = min(n, count)</code> caps the request at the number actually stored. The caller passes an array big enough for <code>n</code> nodes.</p></div>
+          <div class="note"><span class="ln">52–55</span><p><b>Fill backwards.</b> Start at the newest message and fill <code>out[k-1]</code>, then <code>out[k-2]</code>, … down to <code>out[0]</code>, moving <code>cur</code> one step back each time. The array therefore ends up oldest-to-newest, ready to print in reading order.</p></div>
+          <div class="note"><span class="ln">57</span><p><b>Return the real count.</b> The caller loops to <code>k</code>, not to <code>n</code>, so a short conversation does not read uninitialised slots.</p></div>
+          <div class="note"><span class="ln">60</span><p><b><code>size</code>.</b> O(1) because <code>count</code> is maintained on every append.</p></div>
+          <div class="note"><span class="ln">62–66</span><p><b><code>forEach</code>.</b> A template callback, walking head → tail (oldest first). Stage 8 uses it to write messages to disk in chronological order. The DLL exposes the sequence without exposing its pointers.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s4" data-stage="4" data-title="Stage 4 · Sending and reading history">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 4 · How the commands use it</div>
+    <h2>Create a node, append it, read it back</h2>
+    <p class="lead">The engine allocates a message, finds (or creates) the conversation for the pair, and appends. History allocates a temporary array of pointers, asks the list to fill it, prints, and frees the array.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">4/main.cpp</span><span class="tag">lines 164–207</span></div>
+<pre><code class="cpp" data-start="164">    } else if (cmd == "/msg") {
+      std::string to;
+      in &gt;&gt; to;
+      std::string text = restOfLine(in);
+      if (to.empty() || text.empty()) {
+        std::cout &lt;&lt; "Usage: /msg &lt;user&gt; &lt;text&gt;\n";
+        continue;
+      }
+      to = toLower(to);
+      if (!current) {
+        std::cout &lt;&lt; "Log in first.\n";
+      } else if (!users.lookup(to)) {
+        std::cout &lt;&lt; "No such user: " &lt;&lt; to &lt;&lt; "\n";
+      } else {
+        MessageNode *m =
+            new MessageNode(next_msg_id++, current-&gt;username, to, text, 0, now());
+        findConversation(current-&gt;username, to, true)
+            -&gt;chat.appendMessage(m); // the DLL now owns m
+        std::cout &lt;&lt; "Stored message " &lt;&lt; m-&gt;msg_id
+                  &lt;&lt; " in history (delivery arrives in Stage 5).\n";
+      }
+    } else if (cmd == "/history") {
+      std::string peer;
+      int n = 0;
+      in &gt;&gt; peer &gt;&gt; n;
+      if (peer.empty() || n &lt;= 0) {
+        std::cout &lt;&lt; "Usage: /history &lt;user&gt; &lt;n&gt;\n";
+        continue;
+      }
+      peer = toLower(peer);
+      if (!current) {
+        std::cout &lt;&lt; "Log in first.\n";
+      } else {
+        Conversation *c = findConversation(current-&gt;username, peer, false);
+        if (!c) {
+          std::cout &lt;&lt; "No history with " &lt;&lt; peer &lt;&lt; ".\n";
+        } else {
+          MessageNode **buf = new MessageNode *[n];
+          int k = c-&gt;chat.getRecent(n, buf);
+          for (int i = 0; i &lt; k; i++)
+            printMessage(buf[i]);
+          delete[] buf;
+        }
+      }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">164–167</span><p><b>Parse <code>/msg</code>.</b> Read the recipient token, then <code>restOfLine</code> takes the entire remainder so the message may contain spaces.</p></div>
+          <div class="note"><span class="ln">168–172</span><p><b>Validate.</b> Both fields are required; the recipient is lowercased to match the stored key.</p></div>
+          <div class="note"><span class="ln">173–177</span><p><b>Guard clauses.</b> Must be logged in, and the receiver must exist in the hash map. Checking here prevents messages addressed to nobody.</p></div>
+          <div class="note"><span class="ln">178–179</span><p><b>Allocate.</b> <code>new</code> creates the node on the heap. <code>next_msg_id++</code> gives it an id; <code>0</code> is the normal priority; <code>now()</code> is the timestamp text.</p></div>
+          <div class="note"><span class="ln">180–181</span><p><b>Append.</b> <code>findConversation(..., true)</code> returns the pair’s conversation, creating it if needed. <code>-&gt;chat.appendMessage(m)</code> links the node. From this line on, the DLL owns <code>m</code>; the raw pointer must not be deleted by the caller.</p></div>
+          <div class="note"><span class="ln">182–183</span><p><b>Report.</b> The engine prints the id. At stage 4 the message is only stored; stage 5 adds delivery.</p></div>
+          <div class="note"><span class="ln">185–192</span><p><b>Parse <code>/history</code>.</b> A peer name and a count <code>n</code>. Reject missing input or non-positive counts.</p></div>
+          <div class="note"><span class="ln">197–200</span><p><b>Find the conversation.</b> <code>create = false</code>: reading history must not create an empty conversation. If none exists, say so.</p></div>
+          <div class="note"><span class="ln">201</span><p><b>Temporary buffer.</b> <code>new MessageNode*[n]</code> allocates an array of <b>pointers</b>, not copies of messages. The DLL fills it with addresses of nodes it owns.</p></div>
+          <div class="note"><span class="ln">202–204</span><p><b>Fill and print.</b> <code>getRecent</code> returns the real count <code>k</code>; only those slots are printed. The pointers are borrowed — printing does not free anything.</p></div>
+          <div class="note"><span class="ln">205</span><p><b>Free the buffer.</b> <code>delete[]</code> releases the pointer array. The messages themselves stay alive inside the DLL. Mixing <code>delete</code> with <code>new[]</code> would be undefined behaviour.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>Memory picture:</b> the engine allocates <b>one</b> message; the conversation list owns it; <code>buf</code> is a temporary array of borrowed addresses; printing reads through them; <code>delete[]</code> frees only the array.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ STAGE 5 ══════════════════ -->
+<section class="slide s5" data-stage="5" data-title="Stage 5 · Inbox (60%)">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 5 of 8 · Inbox</div>
+    <h2>Delivery: give each user a queue</h2>
+    <p class="lead">Storing a message in history is not delivery. A user needs a place to look for messages that have arrived but not been read. The inbox is a tiny singly linked queue inside every <code>UserProfile</code>, appended at the tail and consumed from the head.</p>
+    <div class="meter"><span style="width:60%"></span></div>
+    <div class="meter-label"><span>60% complete</span><span>Stage 5 / 8</span></div>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Added</span><h3>Inbox fields in user_profile.h</h3><p><code>InboxEntry</code> wrappers, <code>head</code>, <code>tail</code>, and an <code>unread</code> counter.</p></div>
+      <div class="card"><span class="tag">Question</span><h3>“What has arrived for me?”</h3><p>Print the queue in arrival order, then clear it. Login reports how many messages are waiting.</p></div>
+      <div class="card"><span class="tag">New idea</span><h3>Borrow, don’t copy</h3><p>An inbox entry stores a <b>pointer</b> to a message owned by the conversation DLL. The inbox owns only its wrappers.</p></div>
+    </div>
+    <div class="callout"><b>Why not reuse the message’s <code>prev/next</code>?</b> Those links already belong to the conversation list. A message cannot be in two doubly linked lists at once with one pair of links — so the inbox wraps the pointer in its own little node.</div>
+  </div>
+</section>
+
+<section class="slide s5" data-stage="5" data-title="Stage 5 · Inbox as a queue">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Concept · Queue and borrowing</div>
+    <h2>Append at the tail, read from the head</h2>
+    <p class="lead">A queue is FIFO: first in, first out. Keeping both a head and a tail makes both ends cheap. The entries are <b>claims tickets</b>: the actual message stays in the conversation list, and the ticket merely points at it.</p>
+    <pre class="diagram"><b>UserProfile "bob"</b>
+  inbox_head ──► [ *m2 ] ──► [ *m1 ] ──► null
+                    ▲
+               inbox_tail                 unread = 2
+
+<b>Conversation DLL (the real messages)</b>
+null ◄══ [ m1 ] ⇄⇄ [ m2 ] ══► null
+            ▲          ▲
+            │          └──── inbox entry *m2
+            └─────────────── inbox entry *m1
+
+clearInbox() deletes the two wrapper boxes, <b>not</b> m1 or m2.</pre>
+    <div class="grid g3">
+      <div class="card"><h3>Queue operations</h3><p><code>addToInbox</code> appends at <code>tail</code> — <span class="o">O(1)</span>. Reading walks from <code>head</code> — <span class="o warn">O(k)</span> for k messages. Clearing frees each wrapper.</p></div>
+      <div class="card"><h3>One owner</h3><p>The conversation DLL still owns <code>m1</code> and <code>m2</code>. The inbox may only read them. Deleting a message from history would invalidate these pointers.</p></div>
+      <div class="card"><h3>Why the counter?</h3><p><code>unread</code> is maintained on append and reset on clear, so login can report it without walking the queue.</p></div>
+    </div>
+    <div class="callout"><b>Direct delivery (for now):</b> in stage 5 <code>/msg</code> appends to history and immediately calls <code>addToInbox</code>. Stage 6 will insert the priority heap between those two steps.</div>
+  </div>
+</section>
+
+<section class="slide s5" data-stage="5" data-title="Stage 5 · Inbox code, line by line">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 5 · Code walkthrough 1/2</div>
+    <h2>One wrapper, one pointer, two ends</h2>
+    <p class="lead">The whole inbox is forty lines. The important detail is the comment on line 10: the message pointer is <b>not owned</b>. That single rule keeps the destructor safe.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">5/user_profile.h</span><span class="tag">full file · 39 lines</span></div>
+<pre><code class="cpp" data-start="1">// user_profile.h - Stage 5/8 - one account plus its own inbox list.
+// Owned by UserHashMap.
+#pragma once
+#include &lt;string&gt;
+#include "message.h"
+
+// The inbox is its own little list so it doesn't touch MessageNode::prev/next
+// (those belong to the conversation's doubly linked list).
+struct InboxEntry {
+    MessageNode* msg;      // not owned, the DLL owns the node
+    InboxEntry* next;
+};
+
+struct UserProfile {
+    int user_id;
+    std::string username, password_hash;
+    bool is_online;
+    InboxEntry* inbox_head;
+    InboxEntry* inbox_tail;
+    int unread;
+
+    UserProfile(int id, const std::string&amp; name, const std::string&amp; hash)
+        : user_id(id), username(name), password_hash(hash), is_online(false),
+          inbox_head(nullptr), inbox_tail(nullptr), unread(0) {}
+
+    ~UserProfile() { clearInbox(); }
+
+    void addToInbox(MessageNode* m) {          // append at tail = keeps dispatch order
+        InboxEntry* e = new InboxEntry{m, nullptr};
+        if (inbox_tail) inbox_tail-&gt;next = e; else inbox_head = e;
+        inbox_tail = e;
+        unread++;
+    }
+    void clearInbox() {
+        while (inbox_head) { InboxEntry* n = inbox_head-&gt;next; delete inbox_head; inbox_head = n; }
+        inbox_tail = nullptr;
+        unread = 0;
+    }
+};
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">1–5</span><p><b>Header setup.</b> The profile now includes <code>message.h</code> because it stores <code>MessageNode*</code>. Include guard and string library as before.</p></div>
+          <div class="note"><span class="ln">7–8</span><p><b>The design comment.</b> It explains exactly why a separate wrapper exists: the message’s <code>prev/next</code> are already used by the conversation DLL.</p></div>
+          <div class="note"><span class="ln">9–12</span><p><b><code>InboxEntry</code>.</b> Two pointers only: <code>msg</code> points at the real message; <code>next</code> links wrappers. No content is copied, so a 1 KB message costs 16 bytes in the inbox.</p></div>
+          <div class="note"><span class="ln">14–20</span><p><b>Profile fields.</b> The account data from stage 2 plus <code>inbox_head</code>, <code>inbox_tail</code>, and <code>unread</code>. The two ends make append <span class="o">O(1)</span>.</p></div>
+          <div class="note"><span class="ln">22–24</span><p><b>Constructor.</b> Initialises every field. The inbox starts null and empty. The initializer list sets fields before the empty body runs.</p></div>
+          <div class="note"><span class="ln">26</span><p><b>Destructor.</b> Calls <code>clearInbox()</code>. It does <b>not</b> delete the messages — the DLL owns them. This is the ownership rule in action.</p></div>
+          <div class="note"><span class="ln">28</span><p><b><code>addToInbox</code>.</b> Takes a borrowed message pointer. The comment records the FIFO intent: append at the tail.</p></div>
+          <div class="note"><span class="ln">29</span><p><b>Allocate a wrapper.</b> <code>new InboxEntry{m, nullptr}</code> creates an entry whose <code>msg</code> is <code>m</code> and whose <code>next</code> is null. The wrapper is small; the message is not copied.</p></div>
+          <div class="note"><span class="ln">30–31</span><p><b>Link at the tail.</b> If a tail exists, its <code>next</code> becomes the new entry; otherwise the queue was empty and the new entry is also the head. Then move <code>tail</code> to the new entry.</p></div>
+          <div class="note"><span class="ln">32</span><p><b>Count it.</b> Increment <code>unread</code> so login can report the number without walking the list.</p></div>
+          <div class="note"><span class="ln">34–35</span><p><b><code>clearInbox</code>.</b> While a head exists: save <code>next</code>, delete the <b>wrapper</b>, advance. Only <code>InboxEntry</code> objects are freed; <code>msg</code> is untouched.</p></div>
+          <div class="note"><span class="ln">36–37</span><p><b>Reset.</b> Empty queue means no tail and zero unread. Forgetting either would leave stale state for the next delivery.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s5" data-stage="5" data-title="Stage 5 · Send and read the inbox">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 5 · Code walkthrough 2/2</div>
+    <h2>Delivery in one added line</h2>
+    <p class="lead">The send path is almost unchanged from stage 4. The new line is <code>users.lookup(to)-&gt;addToInbox(m)</code>. The inbox command walks the wrappers, prints each message, then clears the queue.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">5/main.cpp</span><span class="tag">lines 165–218</span></div>
+<pre><code class="cpp" data-start="165">    } else if (cmd == "/msg") {
+      std::string to;
+      in &gt;&gt; to;
+      std::string text = restOfLine(in);
+      if (to.empty() || text.empty()) {
+        std::cout &lt;&lt; "Usage: /msg &lt;user&gt; &lt;text&gt;\n";
+        continue;
+      }
+      to = toLower(to);
+      if (!current) {
+        std::cout &lt;&lt; "Log in first.\n";
+      } else if (!users.lookup(to)) {
+        std::cout &lt;&lt; "No such user: " &lt;&lt; to &lt;&lt; "\n";
+      } else {
+        MessageNode *m =
+            new MessageNode(next_msg_id++, current-&gt;username, to, text, 0, now());
+        findConversation(current-&gt;username, to, true)
+            -&gt;chat.appendMessage(m); // the DLL now owns m
+        users.lookup(to)-&gt;addToInbox(m); // direct delivery for now
+        std::cout &lt;&lt; "Delivered message " &lt;&lt; m-&gt;msg_id &lt;&lt; " to " &lt;&lt; to &lt;&lt; ".\n";
+      }
+    } else if (cmd == "/history") {
+      std::string peer;
+      int n = 0;
+      in &gt;&gt; peer &gt;&gt; n;
+      if (peer.empty() || n &lt;= 0) {
+        std::cout &lt;&lt; "Usage: /history &lt;user&gt; &lt;n&gt;\n";
+        continue;
+      }
+      peer = toLower(peer);
+      if (!current) {
+        std::cout &lt;&lt; "Log in first.\n";
+      } else {
+        Conversation *c = findConversation(current-&gt;username, peer, false);
+        if (!c) {
+          std::cout &lt;&lt; "No history with " &lt;&lt; peer &lt;&lt; ".\n";
+        } else {
+          MessageNode **buf = new MessageNode *[n];
+          int k = c-&gt;chat.getRecent(n, buf);
+          for (int i = 0; i &lt; k; i++)
+            printMessage(buf[i]);
+          delete[] buf;
+        }
+      }
+    } else if (cmd == "/inbox") {
+      if (!current) {
+        std::cout &lt;&lt; "Log in first.\n";
+      } else if (!current-&gt;inbox_head) {
+        std::cout &lt;&lt; "Inbox is empty.\n";
+      } else {
+        for (InboxEntry *e = current-&gt;inbox_head; e; e = e-&gt;next)
+          printMessage(e-&gt;msg);
+        current-&gt;clearInbox();
+      }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">179–182</span><p><b>Create and store.</b> Same as stage 4: allocate one message, append it to the conversation. The DLL becomes the owner.</p></div>
+          <div class="note"><span class="ln">183</span><p><b>The delivery line.</b> Look up the receiver (we already checked it exists) and append the same pointer to their inbox. Now two structures point at one message: the DLL owns it, the inbox borrows it.</p></div>
+          <div class="note"><span class="ln">184</span><p><b>Report.</b> The message is already delivered, unlike stage 6 where it waits in a heap.</p></div>
+          <div class="note"><span class="ln">209–211</span><p><b><code>/inbox</code> guard.</b> A user must be logged in; <code>current</code> is the borrowed profile pointer.</p></div>
+          <div class="note"><span class="ln">212–213</span><p><b>Empty check.</b> <code>inbox_head == nullptr</code> means nothing has arrived (or everything was read).</p></div>
+          <div class="note"><span class="ln">214–216</span><p><b>Walk and print.</b> Start at the head and follow <code>next</code>. <code>printMessage(e-&gt;msg)</code> reads the real message through the stored pointer. Nothing is copied.</p></div>
+          <div class="note"><span class="ln">217</span><p><b>Consume.</b> <code>clearInbox()</code> frees the wrappers and resets <code>unread</code>. The messages remain in history, so <code>/history</code> still shows them.</p></div>
+          <div class="note sep"><span class="ln">login</span><p><b>Unread count.</b> The login branch prints <code>u-&gt;unread</code>, which <code>addToInbox</code> increments and <code>clearInbox</code> resets — an O(1) answer to “how many?”.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>Same object, three views:</b> history (ordered DLL), the receiver’s inbox (arrival queue), and the sender’s console output. The message is allocated once and deleted once.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ STAGE 6 ══════════════════ -->
+<section class="slide s6" data-stage="6" data-title="Stage 6 · Max-heap (75%)">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 6 of 8 · Binary max-heap</div>
+    <h2>Priority dispatch: urgent first</h2>
+    <p class="lead">A FIFO queue delivers messages in arrival order, even if one is marked urgent. The app needs a priority queue: always remove the most important pending message. A binary max-heap does that in <span class="o">O(log n)</span> per push or pop, while keeping the best message at the root in <span class="o">O(1)</span>.</p>
+    <div class="meter"><span style="width:75%"></span></div>
+    <div class="meter-label"><span>75% complete</span><span>Stage 6 / 8</span></div>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Added</span><h3>dispatch_heap.h</h3><p>A max-heap of <code>MessageNode*</code>, ordered by priority and then by age.</p></div>
+      <div class="card"><span class="tag">Question</span><h3>“What should go next?”</h3><p><code>/msg</code> and <code>/urgent</code> queue; <code>/dispatch</code> pops until the heap is empty.</p></div>
+      <div class="card"><span class="tag">New idea</span><h3>A tree inside an array</h3><p>No node pointers. Index arithmetic finds the parent and children: <code>(i-1)/2</code>, <code>2i+1</code>, <code>2i+2</code>.</p></div>
+    </div>
+    <div class="callout"><b>Heap ≠ sorted list.</b> Only the root is guaranteed to be the maximum. The rest is partially ordered — just enough to make the next extraction fast. That is exactly what dispatch needs.</div>
+  </div>
+</section>
+
+<section class="slide s6" data-stage="6" data-title="Stage 6 · Heap concept">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Concept · Max-heap</div>
+    <h2>A tournament tree stored in a flat array</h2>
+    <p class="lead">A binary heap is a <b>complete</b> binary tree: every level is full except possibly the last, which fills left to right. Because it is complete, it can be stored in an array with no pointers. The <b>heap property</b> says every parent is at least as high-priority as its children.</p>
+    <pre class="diagram">array index :  0    1    2    3
+priority    :  2    1    0    0
+
+tree               <b>2</b>            ← root = maximum, O(1) peek
+                 /   \
+                1     0
+               /
+              0
+
+parent(i)      = (i - 1) / 2
+left child(i)  = 2*i + 1
+right child(i) = 2*i + 2
+
+<b>push:</b>  place at the end → bubble up while bigger than parent     <span class="cool">O(log n)</span>
+<b>pop:</b>   take root → move last item to root → bubble down          <span class="cool">O(log n)</span></pre>
+    <div class="grid g3">
+      <div class="card"><h3>Shape rule</h3><p>Complete tree, so the array has no gaps. Index <code>i</code> always has its parent at <code>(i-1)/2</code>; children fit at <code>2i+1</code> and <code>2i+2</code>.</p></div>
+      <div class="card"><h3>Order rule</h3><p><code>higher(parent, child)</code> must hold everywhere. It is weaker than sorting: siblings have no order relative to each other.</p></div>
+      <div class="card"><h3>Tie-break</h3><p>Equal priority? The lower <code>msg_id</code> (older message) wins. Priority first, arrival order second — fair and deterministic.</p></div>
+    </div>
+    <div class="callout"><b>Why not keep a sorted array?</b> Inserting into a sorted array costs <span class="o warn">O(n)</span> because elements shift. A heap trades full sorting for a weaker invariant, giving <span class="o">O(log n)</span> updates.</div>
+  </div>
+</section>
+
+<section class="slide s6" data-stage="6" data-title="Stage 6 · Heap code 1/2">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 6 · Code walkthrough 1/2</div>
+    <h2>Comparator, growth, and sift-up</h2>
+    <p class="lead">The heap stores pointers, so the message itself is never copied or moved — only the array slots move. <code>higher</code> defines the ordering; <code>siftUp</code> restores the heap property after a push.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">6/dispatch_heap.h</span><span class="tag">lines 1–33</span></div>
+<pre><code class="cpp" data-start="1">// dispatch_heap.h - Stage 6/8 - binary max-heap of pending messages.
+// Higher priority first; on a tie the lower msg_id (older message) wins.
+#pragma once
+#include "message.h"
+#include &lt;utility&gt;
+
+class DispatchHeap {
+  MessageNode **a;
+  int sz, cap;
+
+  static bool higher(const MessageNode *x, const MessageNode *y) {
+    if (x-&gt;priority != y-&gt;priority)
+      return x-&gt;priority &gt; y-&gt;priority;
+    return x-&gt;msg_id &lt; y-&gt;msg_id;
+  }
+  void grow() {
+    int ncap = cap * 2;
+    MessageNode **b = new MessageNode *[ncap];
+    for (int i = 0; i &lt; sz; i++)
+      b[i] = a[i];
+    delete[] a;
+    a = b;
+    cap = ncap;
+  }
+  void siftUp(int i) {
+    while (i &gt; 0) {
+      int p = (i - 1) / 2;
+      if (!higher(a[i], a[p]))
+        break;
+      std::swap(a[i], a[p]);
+      i = p;
+    }
+  }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">1–3</span><p><b>Purpose.</b> A max-heap of pending message pointers. The comment states the two-level order: priority first, older id on a tie.</p></div>
+          <div class="note"><span class="ln">4–5</span><p><b>Includes.</b> <code>message.h</code> for <code>MessageNode</code>; <code>&lt;utility&gt;</code> for <code>std::swap</code>.</p></div>
+          <div class="note"><span class="ln">8</span><p><b>The array.</b> <code>MessageNode** a</code> is a dynamic array of pointers. The heap does <b>not</b> own the messages; it only orders pointers to them.</p></div>
+          <div class="note"><span class="ln">9</span><p><b>Size and capacity.</b> <code>sz</code> is how many slots are used; <code>cap</code> is how many are allocated. <code>sz</code> is also the index where the next push goes.</p></div>
+          <div class="note"><span class="ln">11–14</span><p><b><code>higher</code>.</b> A static comparator: “should x be above y?”. If priorities differ, higher priority wins. If equal, the smaller id (older message) wins. Notice it does not compare content or timestamps.</p></div>
+          <div class="note"><span class="ln">16–23</span><p><b><code>grow</code>.</b> Double the capacity, allocate a new array, copy the <code>sz</code> live pointers, delete the old array, and adopt the new one. Copying pointers is cheap; no messages move. Repeated doubling gives amortised <span class="o">O(1)</span> per push.</p></div>
+          <div class="note"><span class="ln">25–32</span><p><b><code>siftUp</code>.</b> Start at the newly inserted index <code>i</code>. While it is not the root: compute the parent <code>(i-1)/2</code>. If the item is not higher than its parent, the property already holds — stop. Otherwise swap them and continue from the parent’s index. Each step moves up one level, so at most <span class="o">O(log n)</span> swaps.</p></div>
+          <div class="note sep"><span class="ln">33</span><p><b>End of the private helpers.</b> Everything before <code>public:</code> is internal; callers only see <code>push</code>, <code>popMax</code>, <code>isEmpty</code>, and <code>size</code>.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s6" data-stage="6" data-title="Stage 6 · Heap code 2/2">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 6 · Code walkthrough 2/2</div>
+    <h2>Sift-down, push, and pop</h2>
+    <p class="lead"><code>popMax</code> is the clever part: remove the root, move the last element into its place, then let it sink until both children are smaller. The heap length shrinks by one before sifting, so the moved element is not compared with itself.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">6/dispatch_heap.h</span><span class="tag">lines 34–71</span></div>
+<pre><code class="cpp" data-start="34">  void siftDown(int i) {
+    for (;;) {
+      int l = 2 * i + 1, r = l + 1, best = i;
+      if (l &lt; sz &amp;&amp; higher(a[l], a[best]))
+        best = l;
+      if (r &lt; sz &amp;&amp; higher(a[r], a[best]))
+        best = r;
+      if (best == i)
+        break;
+      std::swap(a[i], a[best]);
+      i = best;
+    }
+  }
+
+public:
+  DispatchHeap() : sz(0), cap(16) { a = new MessageNode *[cap]; }
+  ~DispatchHeap() { delete[] a; } // does not own the nodes
+  DispatchHeap(const DispatchHeap &) = delete;
+  DispatchHeap &amp;operator=(const DispatchHeap &amp;) = delete;
+
+  void push(MessageNode *m) { // O(log n)
+    if (sz == cap)
+      grow();
+    a[sz] = m;
+    siftUp(sz++);
+  }
+  MessageNode *popMax() { // O(log n)
+    if (sz == 0)
+      return nullptr;
+    MessageNode *top = a[0];
+    a[0] = a[--sz];
+    if (sz)
+      siftDown(0);
+    return top;
+  }
+  bool isEmpty() const { return sz == 0; }
+  int size() const { return sz; }
+};
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">34–36</span><p><b><code>siftDown</code> start.</b> <code>l</code> and <code>r</code> are the two child indices; <code>best</code> tracks the highest-priority among the current node and its children. <code>for(;;)</code> loops until no swap is needed.</p></div>
+          <div class="note"><span class="ln">37–40</span><p><b>Compare children.</b> Bounds checks are essential: the last level is partially filled, so a child index may be past <code>sz</code>. Compare left, then right, updating <code>best</code>.</p></div>
+          <div class="note"><span class="ln">41–44</span><p><b>Stop or swap.</b> If the current node is still the best, the property holds. Otherwise swap with the best child and continue from that child’s index.</p></div>
+          <div class="note"><span class="ln">49</span><p><b>Constructor.</b> Empty heap, initial capacity 16. The array is allocated but the slots are not initialised — <code>sz == 0</code> means they are never read until written by <code>push</code>.</p></div>
+          <div class="note"><span class="ln">50</span><p><b>Destructor.</b> Frees only the pointer array, not the messages. The conversation DLL still owns them. This is the same borrowing rule as the inbox.</p></div>
+          <div class="note"><span class="ln">51–52</span><p><b>No copying.</b> Two heaps sharing one array would double-free. Copy is deleted.</p></div>
+          <div class="note"><span class="ln">54–58</span><p><b><code>push</code>.</b> Grow if full. Write the pointer at index <code>sz</code> (the first free slot), then sift it up. <code>siftUp(sz++)</code> passes the old size as the index, then increments <code>sz</code>.</p></div>
+          <div class="note"><span class="ln">60–62</span><p><b>Empty pop.</b> Returning <code>nullptr</code> lets the caller stop without crashing. The heap is not an error to empty.</p></div>
+          <div class="note"><span class="ln">63–64</span><p><b>Take the root.</b> Save the maximum. Copy the <b>last</b> element into the root and decrement <code>sz</code> first — this removes the old last slot before sifting.</p></div>
+          <div class="note"><span class="ln">65–67</span><p><b>Restore order.</b> If anything remains, sift the new root down. If the heap just became empty, there is nothing to restore.</p></div>
+          <div class="note"><span class="ln">68</span><p><b>Return the maximum.</b> The caller now owns the temporary pointer for delivery; the message itself is still owned by the DLL.</p></div>
+          <div class="note"><span class="ln">69–70</span><p><b>Simple queries.</b> <code>isEmpty</code> and <code>size</code> are O(1) reads of <code>sz</code>.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s6" data-stage="6" data-title="Stage 6 · Dispatch trace and commands">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 6 · How it behaves</div>
+    <h2>Queue it, pop it, deliver it</h2>
+    <p class="lead">Sending no longer delivers immediately: it appends to history and pushes the pointer into the heap. <code>/dispatch</code> pops the maximum repeatedly and appends each message to the receiver’s inbox.</p>
+    <div class="two-col">
+      <div>
+        <pre class="diagram"><b>Push priorities 0, 2, 0, 1</b> (ids increasing)
+
+0        → [0]
+2        → [0,2]   sift-up   → [2,0]
+0        → [2,0,0]
+1        → [2,0,0,1] parent 0 < 1 → [2,1,0,0]
+
+<b>popMax</b>
+pop 2    → move last 0 to root → [0,1,0] → sift-down → [1,0,0]
+pop 1    → [0,0]
+pop 0    → [0]
+pop 0    → []
+
+delivery order: <b>2, 1, 0, 0</b>  (priority desc)</pre>
+        <div class="callout"><b>Tie-break in action:</b> the two priority-0 messages are delivered in id order, because <code>higher</code> uses <code>msg_id &lt;</code> when priorities match.</div>
+      </div>
+      <div class="panel code-panel" style="max-height:none">
+        <div class="panel-top"><span class="file">6/main.cpp</span><span class="tag">lines 168–204</span></div>
+<pre><code class="cpp" data-start="168">    } else if (cmd == "/msg" || cmd == "/urgent") {
+      std::string to;
+      in &gt;&gt; to;
+      std::string text = restOfLine(in);
+      if (to.empty() || text.empty()) {
+        std::cout &lt;&lt; "Usage: " &lt;&lt; cmd &lt;&lt; " &lt;user&gt; &lt;text&gt;\n";
+        continue;
+      }
+      to = toLower(to);
+      if (!current) {
+        std::cout &lt;&lt; "Log in first.\n";
+      } else if (!users.lookup(to)) {
+        std::cout &lt;&lt; "No such user: " &lt;&lt; to &lt;&lt; "\n";
+      } else {
+        int priority = (cmd == "/urgent") ? 2 : 0;
+        MessageNode *m = new MessageNode(next_msg_id++, current-&gt;username, to,
+                                         text, priority, now());
+        findConversation(current-&gt;username, to, true)
+            -&gt;chat.appendMessage(m); // the DLL now owns m
+        heap.push(m);                // waits for /dispatch
+        std::cout &lt;&lt; "Queued message " &lt;&lt; m-&gt;msg_id &lt;&lt; " (priority " &lt;&lt; priority
+                  &lt;&lt; "). Run /dispatch to deliver.\n";
+      }
+    } else if (cmd == "/dispatch") {
+      if (heap.isEmpty()) {
+        std::cout &lt;&lt; "Nothing to dispatch.\n";
+      } else {
+        while (!heap.isEmpty()) {
+          MessageNode *m = heap.popMax();
+          UserProfile *r = users.lookup(m-&gt;receiver);
+          if (!r)
+            continue;
+          r-&gt;addToInbox(m);
+          std::cout &lt;&lt; "Delivered " &lt;&lt; m-&gt;msg_id &lt;&lt; " (priority " &lt;&lt; m-&gt;priority
+                    &lt;&lt; ") to " &lt;&lt; m-&gt;receiver &lt;&lt; "\n";
+        }
+      }
+</code></pre>
+      </div>
+    </div>
+    <div class="callout"><b>Why the heap stores pointers:</b> the message is already owned by history. Moving a pointer into the heap costs nothing; copying the whole message into a second container would double the memory and create two owners.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ STAGE 7 ══════════════════ -->
+<section class="slide s7" data-stage="7" data-title="Stage 7 · Engine (90%)">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 7 of 8 · Engine</div>
+    <h2>One class owns all the pieces</h2>
+    <p class="lead">By stage 6, <code>main.cpp</code> is 250 lines of parsing mixed with allocation, deletion, searching, and delivery. Stage 7 moves all the logic into a <code>MessagingEngine</code>. <code>main.cpp</code> becomes a thin translator: command text in, engine method call out. <code>/delete</code> completes the feature set.</p>
+    <div class="meter"><span style="width:90%"></span></div>
+    <div class="meter-label"><span>90% complete</span><span>Stage 7 / 8</span></div>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Added</span><h3>engine.h</h3><p>Composition: the engine <b>has-a</b> hash map, trie, heap, conversation list, and current user pointer.</p></div>
+      <div class="card"><span class="tag">Changed</span><h3>main.cpp shrinks</h3><p>It still reads and validates arguments, but it no longer knows how a structure works.</p></div>
+      <div class="card"><span class="tag">Completed</span><h3><code>/delete</code> + soft delete</h3><p>Only the sender may delete; the node stays in place and printing shows a tombstone.</p></div>
+    </div>
+    <div class="callout"><b>Composition, not inheritance.</b> The engine does not “become” a hash map — it <b>contains</b> one. Each member keeps its own responsibility, and the engine coordinates them.</div>
+  </div>
+</section>
+
+<section class="slide s7" data-stage="7" data-title="Stage 7 · Composition and ownership">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Concept · Who owns what</div>
+    <h2>The ownership tree</h2>
+    <p class="lead">The engine is the root of a small ownership graph. Some members own memory; others only borrow. Getting this picture right explains every destructor in the project.</p>
+    <pre class="diagram"><b>MessagingEngine</b>
+│
+├── <b>UserHashMap users</b> ── owns ──► UserProfile ── owns ──► InboxEntry wrappers
+│                                                        └── borrows ──► MessageNode
+├── <b>ContactTrie trie</b> ── owns ──► Node tree (stores copies of names)
+├── <b>Conversation* conversations</b> ── owns ──► Conversation
+│                                              └── ChatHistoryDLL ── owns ──► MessageNode
+├── <b>DispatchHeap heap</b> ── owns the pointer array, <b>borrows</b> MessageNode
+└── <b>UserProfile* current</b> ── borrows one profile from users
+
+<b>one MessageNode, three views:</b> conversation history (owner) · heap (pending) · inbox (delivered)</pre>
+    <div class="grid g3">
+      <div class="card"><h3>Destructor order</h3><p>The engine destructor deletes conversations and their messages first. Then members are destroyed in reverse declaration order: heap array, trie, then the user map. Inbox wrappers die with their profiles; they never touch the messages.</p></div>
+      <div class="card"><h3>Borrowed pointers</h3><p><code>current</code> and every <code>MessageNode*</code> outside the DLL are non-owning. Clearing them is safe; deleting through them would be a double free.</p></div>
+      <div class="card"><h3>Local helpers</h3><p><code>needLogin</code>, <code>findConversation</code>, <code>printMessage</code>, <code>hashPassword</code>, and <code>now</code> keep command methods short.</p></div>
+    </div>
+    <div class="callout"><b>Why a class?</b> All methods can reach the same state without passing five pointers around. The public methods form the app’s vocabulary; the private helpers are implementation details.</div>
+  </div>
+</section>
+
+<section class="slide s7" data-stage="7" data-title="Stage 7 · Engine anatomy">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 7 · Code walkthrough 1/3</div>
+    <h2>Members, helpers, lifetime</h2>
+    <p class="lead">This is the top of <code>engine.h</code>: the conversation record, the five owned/borrowed members, and the helpers that every command reuses.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">7/engine.h</span><span class="tag">lines 19–83</span></div>
+<pre><code class="cpp" data-start="19">struct Conversation {
+  std::string a, b;
+  ChatHistoryDLL chat;
+  Conversation *next;
+  Conversation(const std::string &amp;x, const std::string &amp;y, Conversation *n)
+      : a(x), b(y), chat(), next(n) {}
+};
+
+class MessagingEngine {
+  UserHashMap users;
+  ContactTrie trie;
+  DispatchHeap heap;
+  Conversation *conversations = nullptr;
+  UserProfile *current = nullptr;
+  int next_user_id = 1;
+  int next_msg_id = 1;
+
+  // ---------- helpers ----------
+  static std::string
+  hashPassword(const std::string &amp;pass) { // placeholder, not secure
+    return std::to_string(std::hash&lt;std::string&gt;{}(pass));
+  }
+  static std::string now() {
+    return std::to_string((long long)std::time(nullptr));
+  }
+
+  bool needLogin() const {
+    if (!current) {
+      std::cout &lt;&lt; "Log in first: /login &lt;user&gt; &lt;pass&gt;\n";
+      return true;
+    }
+    return false;
+  }
+
+  Conversation *findConversation(const std::string &amp;x, const std::string &amp;y,
+                                 bool create) {
+    const std::string &amp;a = (x &lt; y) ? x : y;
+    const std::string &amp;b = (x &lt; y) ? y : x;
+    for (Conversation *c = conversations; c; c = c-&gt;next)
+      if (c-&gt;a == a &amp;&amp; c-&gt;b == b)
+        return c;
+    if (!create)
+      return nullptr;
+    conversations = new Conversation(a, b, conversations);
+    return conversations;
+  }
+
+  void printMessage(const MessageNode *m) const {
+    std::cout &lt;&lt; "  [" &lt;&lt; m-&gt;msg_id &lt;&lt; "] ";
+    if (m-&gt;priority == 2 &amp;&amp; !m-&gt;is_deleted)
+      std::cout &lt;&lt; "[URGENT] ";
+    std::cout &lt;&lt; m-&gt;sender &lt;&lt; ": "
+              &lt;&lt; (m-&gt;is_deleted ? "This message was deleted" : m-&gt;content)
+              &lt;&lt; "\n";
+  }
+
+public:
+  MessagingEngine() = default;
+  ~MessagingEngine() {
+    while (conversations) {
+      Conversation *n = conversations-&gt;next;
+      delete conversations;
+      conversations = n;
+    }
+  }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">19–25</span><p><b><code>Conversation</code>.</b> A pair of sorted names, one <code>ChatHistoryDLL</code> (embedded by value), and a <code>next</code> pointer for the outer singly linked list. The constructor forwards the names and links.</p></div>
+          <div class="note"><span class="ln">28–30</span><p><b>Owned structures.</b> <code>users</code>, <code>trie</code>, and <code>heap</code> are <b>values</b>, not pointers. They are constructed automatically with the engine and destroyed automatically with it.</p></div>
+          <div class="note"><span class="ln">31–34</span><p><b>Pointers and counters.</b> <code>conversations</code> is the head of a heap-allocated list; <code>current</code> borrows a profile; the two counters hand out unique ids.</p></div>
+          <div class="note"><span class="ln">37–40</span><p><b><code>hashPassword</code>.</b> A private static helper: no engine state needed. <code>std::hash</code> produces a number, <code>to_string</code> turns it into text. The comment is honest — this is not real password security.</p></div>
+          <div class="note"><span class="ln">41–43</span><p><b><code>now</code>.</b> <code>std::time(nullptr)</code> returns seconds since 1970. Casting to <code>long long</code> avoids narrowing warnings, then <code>to_string</code> makes the stored timestamp text.</p></div>
+          <div class="note"><span class="ln">45–51</span><p><b><code>needLogin</code>.</b> A guard used at the top of every user action. It prints the instruction and returns true when nobody is logged in, so callers can <code>return</code> early. <code>const</code> because it does not change the engine.</p></div>
+          <div class="note"><span class="ln">53–64</span><p><b><code>findConversation</code>.</b> Sort the pair into <code>a</code> and <code>b</code> so both directions match. Walk the outer list. If not found and <code>create</code> is false, return <code>nullptr</code>. Otherwise allocate a new conversation and push it at the head — O(1).</p></div>
+          <div class="note"><span class="ln">66–73</span><p><b><code>printMessage</code>.</b> One formatting point for inbox and history. It hides the content of soft-deleted messages and tags live urgent ones. Taking <code>const MessageNode*</code> guarantees it will not modify the message.</p></div>
+          <div class="note"><span class="ln">76</span><p><b>Constructor.</b> <code>= default</code> lets the members construct themselves. At stage 7 there is nothing to load from disk yet — stage 8 replaces this line with <code>{ load(); }</code>.</p></div>
+          <div class="note"><span class="ln">77–83</span><p><b>Destructor.</b> Walk the conversation list, save <code>next</code>, delete the conversation (which destroys its DLL and every message), advance. The other members clean themselves up after this function finishes.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s7" data-stage="7" data-title="Stage 7 · Send, dispatch, inbox">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 7 · Code walkthrough 2/3</div>
+    <h2>Three methods, one message lifecycle</h2>
+    <p class="lead">The engine methods are the stage 6 logic with the guards and printing in one place. <code>send</code> allocates and queues; <code>dispatch</code> moves from heap to inbox; <code>inbox</code> reads and clears.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">7/engine.h</span><span class="tag">lines 143–185</span></div>
+<pre><code class="cpp" data-start="143">  void send(const std::string &amp;to, const std::string &amp;text, int priority) {
+    if (needLogin())
+      return;
+    if (!users.lookup(to)) {
+      std::cout &lt;&lt; "No such user: " &lt;&lt; to &lt;&lt; "\n";
+      return;
+    }
+    MessageNode *m = new MessageNode(next_msg_id++, current-&gt;username, to, text,
+                                     priority, now());
+    findConversation(current-&gt;username, to, true)
+        -&gt;chat.appendMessage(m); // history (DLL owns m)
+    heap.push(m);                // waits for /dispatch
+    std::cout &lt;&lt; "Queued message " &lt;&lt; m-&gt;msg_id &lt;&lt; " (priority " &lt;&lt; priority
+              &lt;&lt; "). Run /dispatch to deliver.\n";
+  }
+
+  void dispatch() {
+    if (heap.isEmpty()) {
+      std::cout &lt;&lt; "Nothing to dispatch.\n";
+      return;
+    }
+    while (!heap.isEmpty()) {
+      MessageNode *m = heap.popMax();
+      UserProfile *r = users.lookup(m-&gt;receiver);
+      if (!r)
+        continue;
+      r-&gt;addToInbox(m);
+      std::cout &lt;&lt; "Delivered " &lt;&lt; m-&gt;msg_id &lt;&lt; " (priority " &lt;&lt; m-&gt;priority
+                &lt;&lt; ") to " &lt;&lt; m-&gt;receiver &lt;&lt; "\n";
+    }
+  }
+
+  void inbox() {
+    if (needLogin())
+      return;
+    if (!current-&gt;inbox_head) {
+      std::cout &lt;&lt; "Inbox is empty.\n";
+      return;
+    }
+    for (InboxEntry *e = current-&gt;inbox_head; e; e = e-&gt;next)
+      printMessage(e-&gt;msg);
+    current-&gt;clearInbox();
+  }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">143–145</span><p><b><code>send</code> guard.</b> The priority is passed in by <code>main</code>: 0 for <code>/msg</code>, 2 for <code>/urgent</code>. Login is checked once here instead of in every caller.</p></div>
+          <div class="note"><span class="ln">146–149</span><p><b>Receiver check.</b> The hash map answers “does this user exist?” in average O(1). A missing receiver aborts before any allocation.</p></div>
+          <div class="note"><span class="ln">150–151</span><p><b>Allocate.</b> <code>next_msg_id++</code> returns the id and advances the counter. <code>current-&gt;username</code> is the sender. The message is born unowned.</p></div>
+          <div class="note"><span class="ln">152–153</span><p><b>History.</b> Find or create the pair’s conversation, then append. From this line on the DLL owns the message; the heap and inbox only borrow it.</p></div>
+          <div class="note"><span class="ln">154</span><p><b>Queue.</b> Push the same pointer into the max-heap. The heap decides delivery order; it does not copy anything.</p></div>
+          <div class="note"><span class="ln">159–163</span><p><b><code>dispatch</code> empty check.</b> If no message is pending, print once and return — no loop, no allocation.</p></div>
+          <div class="note"><span class="ln">164–168</span><p><b>Pop until empty.</b> <code>popMax</code> removes the highest-priority message and restores the heap property. Look up the receiver by key. If the account disappeared, skip the message (defensive).</p></div>
+          <div class="note"><span class="ln">169–172</span><p><b>Deliver.</b> Append the borrowed pointer to the receiver’s inbox. The delivery order is exactly the heap-pop order: priority first, older id on ties.</p></div>
+          <div class="note"><span class="ln">175–177</span><p><b><code>inbox</code> guard.</b> Must be logged in; the early return pattern keeps the rest of the method unindented.</p></div>
+          <div class="note"><span class="ln">178–184</span><p><b>Read and consume.</b> Empty queue prints a message. Otherwise walk the wrappers from <code>head</code>, print each borrowed message, then <code>clearInbox</code> frees the wrappers and resets <code>unread</code>. The messages stay in history.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>State transition:</b> unowned → owned by history → borrowed by heap → borrowed by inbox. At every step exactly one structure owns the message. That is why no destructor deletes it twice.</div>
+  </div>
+</section>
+
+<section class="slide s7" data-stage="7" data-title="Stage 7 · History, delete, thin main">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 7 · Code walkthrough 3/3</div>
+    <h2>Reading, deleting, and the thin loop</h2>
+    <p class="lead">History allocates a temporary pointer buffer. Delete finds the node, checks the sender, and flips the flag. <code>main.cpp</code> now only parses text and calls methods.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">7/engine.h</span><span class="tag">lines 187–217</span></div>
+<pre><code class="cpp" data-start="187">  void history(const std::string &amp;peer, int n) {
+    if (needLogin())
+      return;
+    Conversation *c = findConversation(current-&gt;username, peer, false);
+    if (!c || n &lt;= 0) {
+      std::cout &lt;&lt; "No history with " &lt;&lt; peer &lt;&lt; ".\n";
+      return;
+    }
+    MessageNode **buf = new MessageNode *[n];
+    int k = c-&gt;chat.getRecent(n, buf);
+    for (int i = 0; i &lt; k; i++)
+      printMessage(buf[i]);
+    delete[] buf;
+  }
+
+  void remove(const std::string &amp;peer, int msg_id) {
+    if (needLogin())
+      return;
+    Conversation *c = findConversation(current-&gt;username, peer, false);
+    MessageNode *m = c ? c-&gt;chat.findById(msg_id) : nullptr;
+    if (!m) {
+      std::cout &lt;&lt; "Message not found.\n";
+      return;
+    }
+    if (m-&gt;sender != current-&gt;username) {
+      std::cout &lt;&lt; "You can only delete your own messages.\n";
+      return;
+    }
+    c-&gt;chat.softDelete(msg_id);
+    std::cout &lt;&lt; "Message " &lt;&lt; msg_id &lt;&lt; " deleted.\n";
+  }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">187–189</span><p><b><code>history</code> guard.</b> Only a logged-in user can read. <code>peer</code> is lowercased by the caller.</p></div>
+          <div class="note"><span class="ln">190–194</span><p><b>Find the conversation.</b> <code>create = false</code> because reading must not create an empty conversation. Reject missing conversation or non-positive count.</p></div>
+          <div class="note"><span class="ln">195–199</span><p><b>Borrowed buffer.</b> Allocate an array of <code>n</code> pointers; <code>getRecent</code> fills it oldest-to-newest and returns the real count <code>k</code>. Print only the filled slots, then <code>delete[]</code> the array. Messages remain owned by the DLL.</p></div>
+          <div class="note"><span class="ln">202–204</span><p><b><code>remove</code> guard.</b> Login required. The peer and id come from <code>main</code>.</p></div>
+          <div class="note"><span class="ln">205–206</span><p><b>Find the node.</b> The ternary avoids dereferencing a null conversation: if there is no conversation, <code>m</code> is null; otherwise search by id. The DLL searches from the newest message backwards.</p></div>
+          <div class="note"><span class="ln">207–210</span><p><b>Not found.</b> A null pointer means either no conversation or no message with that id. Print once and return.</p></div>
+          <div class="note"><span class="ln">211–214</span><p><b>Authorization.</b> Compare the message’s sender with the current username. <code>!=</code> rejects other people’s messages. This is a simple ownership rule, not a security boundary.</p></div>
+          <div class="note"><span class="ln">215–217</span><p><b>Soft delete.</b> Set <code>is_deleted = true</code>; keep the links and the id. History still has the same length, and any inbox pointer stays valid. Printing shows the tombstone.</p></div>
+          <div class="note sep"><span class="ln">main</span><p><b>Thin dispatch.</b> A branch like <code>cmd == "/msg" || cmd == "/urgent"</code> parses the recipient and text, then calls <code>engine.send(toLower(to), text, cmd == "/urgent" ? 2 : 0)</code>. <code>/delete</code> parses a peer and id and calls <code>engine.remove</code>. <code>main</code> never touches a pointer or a data structure.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>What stage 7 still lacks:</b> the engine constructor is <code>= default</code> and <code>main</code> prints “nothing saved”. Every account and message disappears when the process exits. That is exactly what stage 8 fixes.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ STAGE 8 ══════════════════ -->
+<section class="slide s8" data-stage="8" data-title="Stage 8 · Persistence (100%)">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 8 of 8 · Persistence</div>
+    <h2>Survive the restart</h2>
+    <p class="lead">Memory disappears when the process ends. Stage 8 writes two pipe-delimited text files on exit and rebuilds the in-memory structures on startup. The data structures never change — only their source of truth does.</p>
+    <div class="meter"><span style="width:100%"></span></div>
+    <div class="meter-label"><span>100% complete</span><span>Stage 8 / 8</span></div>
+    <div class="grid g3">
+      <div class="card"><span class="tag">Added</span><h3><code>save()</code> / <code>load()</code></h3><p><code>users.db</code> stores accounts; <code>messages.db</code> stores every message and its deleted flag.</p></div>
+      <div class="card"><span class="tag">Changed</span><h3>Constructor + exit</h3><p>The engine calls <code>load()</code> in its constructor; <code>main</code> calls <code>engine.save()</code> before exiting.</p></div>
+      <div class="card"><span class="tag">Restored</span><h3>Ids continue</h3><p>Loading recovers <code>next_user_id</code> and <code>next_msg_id</code> so new records do not collide with old ones.</p></div>
+    </div>
+    <div class="callout"><b>What is not saved:</b> inbox wrappers, the pending heap, login state, and online flags. Those are runtime views. Messages are preserved in history, but a message that was queued and never dispatched is not re-queued after a restart.</div>
+  </div>
+</section>
+
+<section class="slide s8" data-stage="8" data-title="Stage 8 · Serialization concept">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Concept · Serialization</div>
+    <h2>Turn structures into lines, then back</h2>
+    <p class="lead">Serialization means converting live objects into a flat format. Here the format is one record per line, fields separated by <code>|</code>. Loading is the inverse: split each line, allocate an object, and insert it into the same structures the app uses at runtime.</p>
+    <div class="two-col">
+      <div>
+        <pre class="diagram"><b>users.db</b>
+id | username | password_hash
+ 1 | adil     | 123456789
+ 2 | bob      | 987654321
+
+<b>messages.db</b>
+id | sender | receiver | priority | deleted | timestamp | text
+ 1 | adil   | bob      | 2        | 0       | 1764...   | server is down
+ 2 | bob    | adil     | 0        | 1       | 1764...   | This message was deleted
+
+<b>save()</b>  memory ──► text
+<b>load()</b>  text   ──► memory</pre>
+        <div class="callout"><b>Why <code>|</code>?</b> It is easy to split with <code>getline(in, field, '|')</code> and unlikely in usernames. The message body is the <b>last</b> field, read with plain <code>getline</code>, so it may itself contain <code>|</code>.</div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:12px"><h3>One line = one record</h3><p>No nested syntax, no library. Each line is independent, so a malformed line can be skipped with <code>continue</code> without corrupting the rest.</p></div>
+        <div class="card" style="margin-bottom:12px"><h3>Load before the loop</h3><p><code>MessagingEngine() { load(); }</code> runs before <code>main</code> can process a command. By the first prompt, the hash map, trie, and conversations already exist.</p></div>
+        <div class="card"><h3>Save after the loop</h3><p><code>main</code> calls <code>save()</code> only after <code>/quit</code> or Ctrl+D. A crash before that point loses changes — an honest limitation of a simple demo.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide s8" data-stage="8" data-title="Stage 8 · save(), line by line">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 8 · Code walkthrough 1/2</div>
+    <h2>Writing the ledger</h2>
+    <p class="lead">Two files, two loops. The hash map’s <code>forEach</code> and the DLL’s <code>forEach</code> expose iteration without exposing internals; the lambdas write one line per record.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">8/engine.h</span><span class="tag">lines 223–239</span></div>
+<pre><code class="cpp" data-start="223">  // ---------- disk ----------
+  // users.db:    id|username|hash
+  // messages.db: id|sender|receiver|priority|deleted|timestamp|text
+  // Inboxes and the heap are not saved (TODO if the rubric wants it).
+  void save() {
+    std::ofstream u("users.db");
+    users.forEach([&amp;](UserProfile *p) {
+      u &lt;&lt; p-&gt;user_id &lt;&lt; '|' &lt;&lt; p-&gt;username &lt;&lt; '|' &lt;&lt; p-&gt;password_hash &lt;&lt; '\n';
+    });
+    std::ofstream m("messages.db");
+    for (Conversation *c = conversations; c; c = c-&gt;next)
+      c-&gt;chat.forEach([&amp;](MessageNode *n) {
+        m &lt;&lt; n-&gt;msg_id &lt;&lt; '|' &lt;&lt; n-&gt;sender &lt;&lt; '|' &lt;&lt; n-&gt;receiver &lt;&lt; '|'
+          &lt;&lt; n-&gt;priority &lt;&lt; '|' &lt;&lt; (n-&gt;is_deleted ? 1 : 0) &lt;&lt; '|'
+          &lt;&lt; n-&gt;timestamp &lt;&lt; '|' &lt;&lt; n-&gt;content &lt;&lt; '\n';
+      });
+  }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">223–226</span><p><b>Format documentation.</b> The comment records both schemas and the deliberate omission of inboxes and the heap. Future readers do not have to reverse-engineer the files.</p></div>
+          <div class="note"><span class="ln">227</span><p><b><code>save()</code>.</b> No parameters: it reads the engine’s state directly.</p></div>
+          <div class="note"><span class="ln">228</span><p><b>Open <code>users.db</code>.</b> <code>std::ofstream</code> creates the file or truncates it. The stream is in text mode and writes sequentially.</p></div>
+          <div class="note"><span class="ln">229</span><p><b>Iterate accounts.</b> <code>users.forEach</code> is the template from stage 2. The lambda captures <code>u</code> by reference (<code>[&amp;]</code>) so it can write to the open stream.</p></div>
+          <div class="note"><span class="ln">230</span><p><b>One account line.</b> Fields separated by <code>'|'</code>, terminated by <code>'\n'</code>. The password hash is written, never the raw password.</p></div>
+          <div class="note"><span class="ln">232</span><p><b>Open <code>messages.db</code>.</b> A second truncating stream. If opening fails, writes are silently ignored — a production version would check <code>is_open()</code>.</p></div>
+          <div class="note"><span class="ln">233–234</span><p><b>Two nested loops.</b> Walk the outer conversation list, then each conversation’s DLL from oldest to newest (<code>forEach</code> goes head → tail). Each message is written exactly once.</p></div>
+          <div class="note"><span class="ln">235–237</span><p><b>One message line.</b> Id, sender, receiver, priority, deleted flag as <code>1</code>/<code>0</code>, timestamp, content. The ternary converts the bool to a stable text value.</p></div>
+          <div class="note sep"><span class="ln">close</span><p><b>Automatic close.</b> When <code>save</code> returns, both <code>ofstream</code> objects are destroyed; their destructors flush buffered data and close the files. That is why no explicit <code>close()</code> is needed.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>Ordering:</b> accounts are written in hash-bucket order, which is arbitrary but stable enough for a demo. Messages are written conversation by conversation, oldest to newest. Load does not depend on the account order.</div>
+  </div>
+</section>
+
+<section class="slide s8" data-stage="8" data-title="Stage 8 · load(), line by line">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Stage 8 · Code walkthrough 2/2</div>
+    <h2>Rebuilding the structures</h2>
+    <p class="lead">Loading reverses the process. Every line becomes an object, every object is inserted into the same map/trie/conversation it would have lived in during a normal session, and the id counters are pushed past the largest id seen.</p>
+    <div class="split">
+      <div class="panel code-panel">
+        <div class="panel-top"><span class="file">8/engine.h</span><span class="tag">lines 241–271</span></div>
+<pre><code class="cpp" data-start="241">  void load() {
+    std::string line;
+    std::ifstream u("users.db");
+    while (std::getline(u, line)) {
+      std::istringstream in(line);
+      std::string id, name, hash;
+      if (!splitField(in, id) || !splitField(in, name) ||
+          !std::getline(in, hash))
+        continue;
+      UserProfile *p = new UserProfile(std::stoi(id), name, hash);
+      users.insert(name, p);
+      trie.insert(name);
+      if (p-&gt;user_id &gt;= next_user_id)
+        next_user_id = p-&gt;user_id + 1;
+    }
+    std::ifstream f("messages.db");
+    while (std::getline(f, line)) {
+      std::istringstream in(line);
+      std::string id, s, r, pr, del, ts, text;
+      if (!splitField(in, id) || !splitField(in, s) || !splitField(in, r) ||
+          !splitField(in, pr) || !splitField(in, del) || !splitField(in, ts) ||
+          !std::getline(in, text))
+        continue;
+      MessageNode *m =
+          new MessageNode(std::stoi(id), s, r, text, std::stoi(pr), ts);
+      m-&gt;is_deleted = (del == "1");
+      findConversation(s, r, true)-&gt;chat.appendMessage(m);
+      if (m-&gt;msg_id &gt;= next_msg_id)
+        next_msg_id = m-&gt;msg_id + 1;
+    }
+  }
+</code></pre>
+      </div>
+      <div class="panel notes-panel">
+        <div class="panel-top"><span>Line by line</span></div>
+        <div class="notes">
+          <div class="note"><span class="ln">241–243</span><p><b>Open the account file.</b> <code>std::ifstream</code> opens for reading. If the file does not exist, the stream is not “good” and the <code>while</code> loop simply never runs — a fresh start.</p></div>
+          <div class="note"><span class="ln">244–245</span><p><b>Read one line.</b> <code>getline</code> returns false at EOF. <code>istringstream</code> wraps the line so the same <code>getline(..., '|')</code> parsing works on it.</p></div>
+          <div class="note"><span class="ln">246</span><p><b>Field buffers.</b> Three strings; values are parsed as text first, numbers converted later.</p></div>
+          <div class="note"><span class="ln">247–249</span><p><b>Split and validate.</b> <code>splitField</code> reads up to the next <code>|</code> and returns whether it succeeded. The final hash uses plain <code>getline</code> (rest of line). Any malformed line is skipped with <code>continue</code>.</p></div>
+          <div class="note"><span class="ln">250–251</span><p><b>Rebuild the account.</b> <code>std::stoi</code> converts the id text to <code>int</code>. The new profile is inserted into the hash map, which takes ownership.</p></div>
+          <div class="note"><span class="ln">252</span><p><b>Rebuild the trie.</b> Names must be reinserted so <code>/search</code> works immediately after startup. The trie does not read the file directly; it is fed by the loop.</p></div>
+          <div class="note"><span class="ln">253–254</span><p><b>Advance the id counter.</b> Keep it one past the largest id ever seen, so newly registered users never collide with loaded ones.</p></div>
+          <div class="note"><span class="ln">256–258</span><p><b>Open messages.</b> Same pattern for the second file. Missing file means no messages, which is fine.</p></div>
+          <div class="note"><span class="ln">259–263</span><p><b>Split seven fields.</b> The first six use the <code>|</code> delimiter; the seventh (<code>text</code>) takes the whole rest of the line. This is why a message body may contain <code>|</code>. Any missing field skips the line.</p></div>
+          <div class="note"><span class="ln">264–265</span><p><b>Rebuild the message.</b> <code>std::stoi</code> converts id and priority. The timestamp is already text. The node is allocated fresh; it will be owned by a conversation DLL.</p></div>
+          <div class="note"><span class="ln">266</span><p><b>Restore the tombstone.</b> The saved <code>"1"</code>/<code>"0"</code> becomes the boolean again. A deleted message comes back deleted.</p></div>
+          <div class="note"><span class="ln">267</span><p><b>Reattach to history.</b> <code>findConversation(s, r, true)</code> creates the pair if needed; <code>appendMessage</code> links the node. Because the file is read oldest-first, the order is preserved.</p></div>
+          <div class="note"><span class="ln">268–269</span><p><b>Advance the message counter.</b> New sends start after the largest loaded id. Without this, ids would restart at 1 and collide.</p></div>
+          <div class="note"><span class="ln">270–271</span><p><b>Done.</b> Both streams close automatically. The engine is now fully populated before <code>main</code> reads its first command.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>Fragility note:</b> <code>std::stoi</code> throws on non-numeric text, and the code does not catch it. A corrupted id could terminate the program. A production loader would validate or use <code>std::from_chars</code>; a demo accepts the risk.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ RECAP: CHEAT SHEET ══════════════════ -->
+<section class="slide s0" data-stage="0" data-title="Recap · structure cheat sheet">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Recap</div>
+    <h2>The whole project on one page</h2>
+    <p class="lead">Each structure exists because it makes one question cheap. If you remember only one slide from this deck, make it this one.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Structure</th><th>Answers the question</th><th>Key operations</th><th>Cost</th><th>Stage</th></tr></thead>
+        <tbody>
+          <tr><td><strong>UserHashMap</strong><br><span class="dim">hash table + chains</span></td><td>“Who is this exact username?”</td><td><code>insert</code>, <code>lookup</code>, <code>remove</code></td><td><span class="o">O(1)</span> avg<br><span class="o bad">O(n)</span> worst</td><td>2</td></tr>
+          <tr><td><strong>ContactTrie</strong><br><span class="dim">prefix tree</span></td><td>“Which names start with <code>ad</code>?”</td><td><code>insert</code>, <code>autocomplete</code></td><td><span class="o bad">O(L)</span> insert<br><span class="o bad">O(L + K)</span> search</td><td>3</td></tr>
+          <tr><td><strong>ChatHistoryDLL</strong><br><span class="dim">doubly linked list</span></td><td>“What was said, in order?”</td><td><code>append</code>, <code>getRecent</code>, <code>findById</code></td><td><span class="o">O(1)</span> append<br><span class="o warn">O(n)</span> search</td><td>4</td></tr>
+          <tr><td><strong>Inbox list</strong><br><span class="dim">singly linked queue</span></td><td>“What has arrived for me?”</td><td><code>addToInbox</code>, <code>clearInbox</code></td><td><span class="o">O(1)</span> append<br><span class="o warn">O(k)</span> read</td><td>5</td></tr>
+          <tr><td><strong>DispatchHeap</strong><br><span class="dim">binary max-heap</span></td><td>“Which pending message goes first?”</td><td><code>push</code>, <code>popMax</code></td><td><span class="o">O(log n)</span><br><span class="o">O(1)</span> peek</td><td>6</td></tr>
+          <tr><td><strong>MessagingEngine</strong><br><span class="dim">composition</span></td><td>“Who coordinates all of the above?”</td><td>one method per command</td><td>glue</td><td>7</td></tr>
+          <tr><td><strong>Text files</strong><br><span class="dim">serialization</span></td><td>“How does state survive a restart?”</td><td><code>save</code>, <code>load</code></td><td><span class="o warn">O(records)</span></td><td>8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout"><b>Read the table by columns:</b> the second column is the requirement; the fourth column is the price. Choosing a structure is choosing which operation you are willing to make slow.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ RECAP: GLOSSARY 1/2 ══════════════════ -->
+<section class="slide s0" data-stage="0" data-title="Recap · vocabulary 1/2">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Recap · from zero · 1/2</div>
+    <h2>The vocabulary you now know</h2>
+    <p class="lead">No prior data-structures course required. These are the words that appeared in the code, in plain language.</p>
+    <div class="grid g3">
+      <div class="card"><h3>Pointer / reference</h3><p>A value that stores an address instead of a copy. <code>*p</code> reaches the object; <code>&amp;x</code> takes an address; <code>p-&gt;field</code> accesses a member through a pointer.</p></div>
+      <div class="card"><h3>Owns vs borrows</h3><p>The <b>owner</b> deletes. Everyone else only borrows. In this project: the hash map owns profiles, each DLL owns its messages, inboxes and the heap borrow messages.</p></div>
+      <div class="card"><h3>Node</h3><p>One box in a linked structure: data plus one or more links. A message, a hash-chain entry, a trie node, and an inbox entry are all nodes.</p></div>
+      <div class="card"><h3>Bucket / collision</h3><p>A bucket is one slot of the hash array. A collision is two keys landing in the same bucket. Chaining resolves it with a small linked list.</p></div>
+      <div class="card"><h3>Load factor</h3><p><code>count / capacity</code>. As it grows, chains get longer and lookup slows. A real map rehashes into more buckets; this one leaves a TODO.</p></div>
+      <div class="card"><h3>Prefix / DFS / backtracking</h3><p>A prefix is the beginning of a name. DFS explores one branch as deep as possible. Backtracking undoes the last choice (<code>pop_back</code>) before trying another.</p></div>
+    </div>
+    <div class="callout"><b>Two words that carry the whole project:</b> every pointer in the code is either an <b>owner</b> or a <b>borrow</b>. Decide which before you write <code>delete</code>.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ RECAP: GLOSSARY 2/2 ══════════════════ -->
+<section class="slide s0" data-stage="0" data-title="Recap · vocabulary 2/2">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Recap · from zero · 2/2</div>
+    <h2>Ordering, deleting, and measuring</h2>
+    <p class="lead">The remaining words describe how a structure keeps order, how a record is retired, and how we compare the cost of two choices.</p>
+    <div class="grid g3">
+      <div class="card"><h3>Heap property</h3><p>Every parent is at least as high-priority as its children. Weaker than sorting, strong enough to keep the maximum at the root.</p></div>
+      <div class="card"><h3>Complete binary tree</h3><p>All levels full except the last, which fills left to right. That shape lets a tree live in a flat array with index arithmetic and no pointers.</p></div>
+      <div class="card"><h3>Serialization</h3><p>Converting live objects to a flat format (here, text lines) and parsing them back. A delimiter separates fields; <code>|</code> is this project’s delimiter.</p></div>
+      <div class="card"><h3>Soft delete</h3><p>Marking a record as deleted instead of unlinking it. Keeps ids, order, and any borrowed pointers valid; printing hides the content.</p></div>
+      <div class="card"><h3>Big-O</h3><p>How cost grows with input size. <span class="o">O(1)</span> constant, <span class="o">O(log n)</span> halving each step, <span class="o warn">O(n)</span> one pass, <span class="o bad">O(n²)</span> nested passes. Constants are ignored.</p></div>
+      <div class="card"><h3>Amortised</h3><p>Average cost over many operations. Growing a heap array by doubling is O(n) once, but O(1) per push when spread over the sequence.</p></div>
+    </div>
+    <div class="callout"><b>Complexity in this project:</b> <code>n</code> = number of items, <code>L</code> = length of a word/prefix, <code>K</code> = number of matches, <code>k</code> = number of inbox entries. A structure is fast for the operation it was designed around — not for everything.</div>
+  </div>
+</section>
+
+<!-- ══════════════════ RECAP: DEMO ══════════════════ -->
+<section class="slide s0" data-stage="0" data-title="Recap · run and demo every stage">
+  <div class="slide-inner">
+    <div class="kicker"><span class="dot"></span>Recap · hands-on</div>
+    <h2>Run it, stage by stage</h2>
+    <p class="lead">Every folder is self-contained. Build inside the folder; the binary and any data files stay there.</p>
+    <div class="two-col">
+      <div>
+        <div class="panel" style="margin-top:0">
+          <div class="panel-top"><span class="file">terminal</span><span class="tag">any stage</span></div>
+<pre><code class="bash" data-start="1">cd 1          # or 2 … 8
+make
+./messenger
+# Ctrl+D or /quit to exit</code></pre>
+        </div>
+        <div class="callout"><b>Stage 8 creates files.</b> <code>users.db</code> and <code>messages.db</code> appear in <code>8/</code> the first time you quit. <code>make clean</code> removes them along with the binary.</div>
+        <div class="panel" style="margin-top:14px">
+          <div class="panel-top"><span class="file">suggested 2-minute demo</span></div>
+<pre><code class="bash" data-start="1">/register adil 1234
+/register bob 1234
+/login adil 1234
+/msg bob normal message
+/urgent bob server is down
+/dispatch
+/history bob 5
+/logout
+/login bob 1234
+/inbox
+/quit</code></pre>
+        </div>
+      </div>
+      <div>
+        <div class="table-wrap" style="margin-top:0">
+          <table>
+            <thead><tr><th>Stage</th><th>Try this</th><th>What to notice</th></tr></thead>
+            <tbody>
+              <tr><td><strong>1</strong></td><td><code>/help</code>, then <code>/search ad</code></td><td>Only the menu exists; every command is a stub.</td></tr>
+              <tr><td><strong>2</strong></td><td><code>/register adil 1234</code>, <code>/login adil 1234</code></td><td>Duplicate names rejected; login is a hash lookup.</td></tr>
+              <tr><td><strong>3</strong></td><td>Register <code>adam</code>, <code>abby</code>, then <code>/search ad</code></td><td>Returns <code>adam adil</code> by walking the trie.</td></tr>
+              <tr><td><strong>4</strong></td><td><code>/msg bob hello</code>, <code>/history bob 5</code></td><td>The message is stored in the DLL; nobody receives it yet.</td></tr>
+              <tr><td><strong>5</strong></td><td>Send, then login as bob and <code>/inbox</code></td><td>Direct delivery; the inbox prints and clears.</td></tr>
+              <tr><td><strong>6</strong></td><td>Normal + urgent, then <code>/dispatch</code></td><td>Urgent comes out first; ties follow older id.</td></tr>
+              <tr><td><strong>7</strong></td><td><code>/delete bob 1</code></td><td>Soft delete; history shows the tombstone.</td></tr>
+              <tr><td><strong>8</strong></td><td>Quit, rerun, login, <code>/history</code></td><td>Accounts and messages are still there.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><b>What to say while demoing:</b> “This stage adds one structure. It makes this operation cheap, costs this much memory, and here is the ownership rule that keeps it safe.”</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ END ══════════════════ -->
+<section class="slide s0" data-stage="0" data-title="The end · three lessons">
+  <div class="slide-inner title-inner">
+    <div class="kicker"><span class="dot"></span>0% → 100% · the end</div>
+    <h1>Structures are choices.<br><span class="grad">Now you can see them.</span></h1>
+    <p class="lead">You started with an empty loop and no data-structures background beyond the doubly linked list. You now have a working mental model of a hash map, a trie, an inbox queue, a binary max-heap, composition, and serialization — plus the ownership rules that hold them together.</p>
+    <div class="grid g3" style="margin-top:28px">
+      <div class="card accent"><h3>1 · Pick by operation</h3><p>Exact lookup → hash map. Prefix → trie. Order → linked list. Next best → heap. Persistence → flat files. The structure follows the question.</p></div>
+      <div class="card accent"><h3>2 · Ownership is a design decision</h3><p>One owner deletes; everyone else borrows. The same <code>MessageNode</code> is owned by history and borrowed by the heap and inbox — and that is why the program does not double-free.</p></div>
+      <div class="card accent"><h3>3 · Progress beats perfection</h3><p>Eight runnable snapshots, each adding one idea. A skeleton, then a map, then a trie, then a list, then a queue, then a heap, then an engine, then files.</p></div>
+    </div>
+    <div class="hero-actions">
+      <button class="btn primary" onclick="show(0)">↺ Back to the start</button>
+      <button class="btn" onclick="toggleToc()">☰ All slides</button>
+    </div>
+    <div class="callout" style="margin-top:26px"><b>Files in this project:</b> <code>presentation.html</code> (this deck) · <code>PROGRESS.md</code> (stage table) · folders <code>1</code>–<code>8</code> (the runnable snapshots) · stage 8 is the final project.</div>
+  </div>
+</section>
+
+
+
+
+
+
+
+</main>
+
+<footer class="navbar">
+  <button class="nav-btn" id="prevBtn">← Prev</button>
+  <div class="nav-meta"><span id="counter">01 / 46</span><span class="hint">← → · Space · M for menu</span></div>
+  <button class="nav-btn primary" id="nextBtn">Next →</button>
+</footer>
+
+<div class="toc" id="toc">
+  <div class="toc-inner">
+    <div class="toc-head"><h2>All slides</h2><button class="toc-close" id="tocClose">Close ✕</button></div>
+    <div class="toc-grid" id="tocGrid"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ── syntax highlighting (no external libraries) ── */
+  function esc(s){
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+  var TOKEN = /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*")|('(?:[^'\\]|\\.)*')|(^[ \t]*#[a-z]+)|\b(\d+)\b|\b(int|bool|char|void|class|struct|public|private|protected|static|const|return|if|else|while|for|true|false|nullptr|new|delete|template|typename|explicit|size_t|unsigned|long|auto|using|namespace|std|this)\b/gm;
+  function highlight(src){
+    var out="", last=0, m;
+    TOKEN.lastIndex = 0;
+    while((m = TOKEN.exec(src))){
+      out += esc(src.slice(last, m.index));
+      var cls = (m[1] ? "c" : m[2] || m[3] ? "s" : m[4] ? "p" : m[5] ? "n" : "k");
+      out += '<span class="'+cls+'">'+esc(m[0])+'</span>';
+      last = m.index + m[0].length;
+    }
+    out += esc(src.slice(last));
+    return out;
+  }
+  document.querySelectorAll("pre code").forEach(function(block){
+    var start = parseInt(block.dataset.start || "1", 10) || 1;
+    var raw = block.textContent.replace(/\t/g, "    ").replace(/\n$/, "");
+    var lines = raw.split("\n");
+    block.innerHTML = lines.map(function(line, i){
+      var txt = highlight(line);
+      return '<span class="code-line"><span class="code-num">'+(start+i)+'</span><span class="code-text">'+(txt || " ")+'</span></span>';
+    }).join("");
+  });
+
+  /* ── slide engine ── */
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  var idx = 0;
+
+  function closeToc(){ document.getElementById("toc").classList.remove("open"); }
+  function toggleToc(){ document.getElementById("toc").classList.toggle("open"); }
+
+  function show(n, remember){
+    idx = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function(s, i){ s.classList.toggle("active", i === idx); });
+    document.getElementById("counter").textContent =
+      String(idx + 1).padStart(2, "0") + " / " + String(slides.length).padStart(2, "0");
+    document.getElementById("bar").style.width = ((idx + 1) / slides.length * 100) + "%";
+    var stage = slides[idx].dataset.stage;
+    document.querySelectorAll(".stage-pill").forEach(function(p){
+      p.classList.toggle("active", p.dataset.stage === stage);
+    });
+    if(remember !== false){
+      try { history.replaceState(null, "", "#" + (idx + 1)); } catch(e){}
+    }
+    slides[idx].scrollTop = 0;
+    closeToc();
+  }
+
+  window.show = show;
+  window.toggleToc = toggleToc;
+
+  /* ── build table of contents ── */
+  var grid = document.getElementById("tocGrid");
+  slides.forEach(function(s, i){
+    var b = document.createElement("button");
+    b.className = "toc-item";
+    var stage = s.dataset.stage === "0" ? "·" : s.dataset.stage;
+    b.innerHTML = '<span class="s">'+stage+'</span><span class="tt">'+
+                  (s.dataset.title || "Slide " + (i + 1))+'</span>';
+    b.addEventListener("click", function(){ show(i); });
+    grid.appendChild(b);
+  });
+
+  /* ── controls ── */
+  document.getElementById("prevBtn").addEventListener("click", function(){ show(idx - 1); });
+  document.getElementById("nextBtn").addEventListener("click", function(){ show(idx + 1); });
+  document.getElementById("menuBtn").addEventListener("click", toggleToc);
+  document.getElementById("tocClose").addEventListener("click", closeToc);
+
+  document.querySelectorAll(".stage-pill").forEach(function(p){
+    p.addEventListener("click", function(){
+      var i = slides.findIndex(function(s){ return s.dataset.stage === p.dataset.stage; });
+      if(i >= 0) show(i);
+    });
+  });
+  document.querySelectorAll("[data-goto-stage]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var i = slides.findIndex(function(s){ return s.dataset.stage === b.dataset.gotoStage; });
+      if(i >= 0) show(i);
+    });
+  });
+
+  document.addEventListener("keydown", function(e){
+    if(e.key === "ArrowRight" || e.key === " " || e.key === "PageDown"){
+      e.preventDefault(); show(idx + 1);
+    } else if(e.key === "ArrowLeft" || e.key === "PageUp"){
+      e.preventDefault(); show(idx - 1);
+    } else if(e.key === "Home"){
+      e.preventDefault(); show(0);
+    } else if(e.key === "End"){
+      e.preventDefault(); show(slides.length - 1);
+    } else if(e.key === "Escape"){
+      closeToc();
+    } else if(e.key === "m" || e.key === "M"){
+      e.preventDefault(); toggleToc();
+    }
+  });
+
+  /* ── start at the hash if present ── */
+  var h = parseInt(location.hash.replace("#", ""), 10);
+  show(Number.isFinite(h) && h > 0 ? h - 1 : 0, false);
+})();
+</script>
+</body>
+</html>
